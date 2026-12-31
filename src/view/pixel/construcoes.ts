@@ -30,7 +30,7 @@ export interface Look {
 }
 
 const PLASTER: Walls = { base: "#fff0c8", beam: "#8a4e28" };
-const LOOKS: Record<Building["id"], Look> = {
+const LOOKS: Record<Building["art"], Look> = {
   casa: { roof: "#e8483c", walls: PLASTER },
   marcenaria: { roof: "#d8a030", walls: { base: "#d8a868", beam: "#6a4028" } },
   acougue: { roof: "#c83c3c", walls: PLASTER, chimney: true, awning: "#e8483c" },
@@ -235,7 +235,7 @@ function emblem(group: THREE.Group, kind: NonNullable<Look["sign"]>, x: number, 
 
 /** Construção da vila; `setOpen` abre e fecha portas e venezianas. */
 export function pixelBuilding(b: Building): { object: THREE.Group; setOpen(open: boolean): void } {
-  const look = LOOKS[b.id], floors = BUILDING_STYLES[b.id].floors;
+  const look = LOOKS[b.art], floors = BUILDING_STYLES[b.art].floors;
   const object = buildHouse(b, floors, look);
   object.name = `${b.id}-pixel`;
   const { h, rise } = heights(floors);
@@ -248,11 +248,11 @@ export function pixelBuilding(b: Building): { object: THREE.Group; setOpen(open:
 
 /** Onde sai a fumaça e onde cabe um aviso, no mundo. */
 export function buildingTop(b: Building) {
-  const { h, rise } = heights(BUILDING_STYLES[b.id].floors);
+  const { h, rise } = heights(BUILDING_STYLES[b.art].floors);
   const cx = b.x + b.w / 2, cz = b.z + b.d / 2;
   return {
     top: { x: cx, y: h + rise + 0.9, z: cz },
-    ...(LOOKS[b.id].chimney ? { chimney: { x: cx - (b.w - 0.3) / 4, y: h + rise * 0.75 + 0.7, z: cz - (b.d - 0.3) / 5 } } : {}),
+    ...(LOOKS[b.art].chimney ? { chimney: { x: cx - (b.w - 0.3) / 4, y: h + rise * 0.75 + 0.7, z: cz - (b.d - 0.3) / 5 } } : {}),
   };
 }
 

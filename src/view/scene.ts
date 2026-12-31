@@ -1,3 +1,4 @@
+import { Sharpness } from "./sharpness";
 import * as THREE from "three";
 import { regionOf, REGIONS, type RegionId } from "../content/regioes";
 import type { Ground, Village } from "../content/vila";
@@ -64,7 +65,20 @@ interface Actor {
 }
 
 /** Cor além da borda do mapa, conforme o terreno em volta. */
-const BEYOND: Record<string, number> = { grass: 0x47a53f, water: 0x3a97cf, costa: 0x47a53f, sand: 0xe0ae5c, snow: 0xcfdfec, rock: 0x4a4458, swamp: 0x4b431c };
+const BEYOND: Record<string, number> = { grass: 0x47a53f, water: 0x3a97cf, costa: 0x47a53f, sand: 0xe0ae5c, snow: 0xcfdfec, dentro: 0x1d1622, rock: 0x4a4458, swamp: 0x4b431c };
+
+/** Refaz as posições do que está visível. Um objeto escondido é refeito quando volta a aparecer. */
+function refresh(object: THREE.Object3D, moved: boolean): void {
+  if (!object.visible) return;
+  if (object.matrixAutoUpdate) object.updateMatrix();
+  if (object.matrixWorldNeedsUpdate || moved) {
+    if (object.parent) object.matrixWorld.multiplyMatrices(object.parent.matrixWorld, object.matrix);
+    else object.matrixWorld.copy(object.matrix);
+    object.matrixWorldNeedsUpdate = false;
+    moved = true;
+  }
+  for (const child of object.children) refresh(child, moved);
+}
 
 export class VillageScene {
   zoom = 1;
@@ -75,6 +89,7 @@ export class VillageScene {
   private yaw = BASE_YAW;
   private readonly target = new THREE.Vector3();
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly sharpness = new Sharpness(window.devicePixelRatio, matchMedia("(pointer: coarse)").matches);
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 250);
   private readonly raycaster = new THREE.Raycaster();
@@ -102,8 +117,10 @@ export class VillageScene {
 
   constructor(canvas: HTMLCanvasElement, village: Village, valley: Village, archive: Village, ids: string[], assets: AssetSet) {
     // Sem suavização de bordas: nos recortes de pixel art ela não aparece e custa quase metade do quadro.
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+    this.renderer.setPixelRatio(this.sharpness.ratio);
+    // As posições são refeitas em `refresh`, que pula o que está escondido.
+    this.scene.matrixWorldAutoUpdate = false;
     this.renderer.shadowMap.enabled = true;
     // Cenário estático: as sombras só são refeitas quando a câmera muda de área.
     this.renderer.shadowMap.autoUpdate = false;
@@ -165,7 +182,7 @@ export class VillageScene {
 
   /** Cada cenário pede a inclinação em que foi desenhado. */
   private get pitch(): number {
-    const shown = this.region === "cedro" ? this.environment : this.region === "vau" ? this.valley : null;
+    const shown = this.region === "cedro" ? this.environment : this.region === "vau" ? this.valley : this.region === "fora" ? this.stage : null;
     return shown?.pitch ?? PITCH;
   }
 
@@ -272,6 +289,7 @@ export class VillageScene {
   }
 
   render(frame: FrameView, dt: number): void {
+    if (this.sharpness.watch(performance.now())) this.renderer.setPixelRatio(this.sharpness.ratio);
     // No Arquivo a câmera fica de frente para as paredes: cima é o fundo do corredor.
     // Fora dali não há giro: a arte da V1 é desenhada de um ângulo só.
     this.yaw = this.region === "arquivo" ? 0 : BASE_YAW;
@@ -281,8 +299,13 @@ export class VillageScene {
     if (region !== this.region) this.showRegion(region, focus.position);
     if (this.following) {
       const k = Math.min(1, dt * 8);
-      this.target.x += (focus.position.x - this.target.x) * k;
-      this.target.z += (focus.position.z - this.target.z) * k;
+      const room = this.region === "fora" ? this.stage?.middle : undefined;
+      // Cabendo na tela, a sala fica parada no meio; senão, a câmera segue o herói sem perder a sala.
+      const hold = room ? (this.half.w >= room.reach ? 1 : 0.4) : 0;
+      const toX = focus.position.x + (room ? (room.x + REGIONS.fora.x0 - focus.position.x) * hold : 0);
+      const toZ = focus.position.z + (room ? (room.z - focus.position.z) * hold : 0);
+      this.target.x += (toX - this.target.x) * k;
+      this.target.z += (toZ - this.target.z) * k;
     }
     this.light();
     this.environment.turn?.(this.yaw);
@@ -302,9 +325,9 @@ export class VillageScene {
       const actor = this.actor(a.id);
       const view = worldToScreen(a.dirX, a.dirZ, this.yaw);
       const action = a.moving ? "walk" : a.working ? "work" : "idle";
-      actor.art.update({ ...view, action: frame.riding && a.id === frame.focus ? "idle" : action, phase: action === "walk" ? a.travelled : seconds, carrying: a.carrying });
-      const { x, z } = a.position;
       const here = regionOf(a.position).id === this.region;
+      if (here) actor.art.update({ ...view, action: frame.riding && a.id === frame.focus ? "idle" : action, phase: action === "walk" ? a.travelled : seconds, carrying: a.carrying });
+      const { x, z } = a.position;
       const ground = this.region === "cedro" ? this.environment : this.region === "vau" ? this.valley : this.region === "arquivo" ? this.archive : this.stage;
       const riding = !!frame.riding && a.id === frame.focus;
       const y = (ground?.heightAt(x - REGIONS[this.region].x0, z) ?? 0) + (riding ? 0.62 : 0);
@@ -349,6 +372,7 @@ export class VillageScene {
     this.stage?.update(seconds);
     this.syncWorks(frame);
     this.syncQuest(frame, seconds);
+    refresh(this.scene, false);
     this.renderer.render(this.scene, this.camera);
   }
 

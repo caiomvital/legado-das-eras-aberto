@@ -123,7 +123,7 @@ export function validateState(game: Game, state: SaveState): string | null {
       const trees = new Set([...[...data.worksites, ...grovesOf(game.economy.context, economy)].map(treeKey), ...(data.home?.trees ?? []).map((t) => `${t.x},${t.z}`)]);
       const home = homeError(game.economy.context, economy);
       if (home) return home;
-      if (!Object.entries(economy.felled ?? {}).every(([key, t]) => trees.has(key) && count(t.cuts) && (t.day === undefined || count(t.day)))) return "mata inválida";
+      if (!Object.entries(economy.felled ?? {}).every(([key, t]) => trees.has(key) && count(t.cuts) && (t.day === undefined || count(t.day)) && (t.planted === undefined || (t.day !== undefined && count(t.planted))))) return "mata inválida";
       if (data.fish ? !count(economy.fish ?? -1) || economy.fish! > data.fish.full : economy.fish !== undefined) return "lago inválido";
 
       if (!fieldsValid(data, economy.fields, openFarms(game.economy.context, economy))) return "roça inválida";

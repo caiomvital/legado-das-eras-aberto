@@ -15,9 +15,9 @@ const falarComPadeira = (j) =>
 
 async function encontrarLobo(j) {
   const { wolfAt } = await j.estado();
-  await j.andarAte({ x: 59, z: 49 }, { perto: 1.2 });
+  await j.andarAte({ x: 95, z: 73 }, { perto: 1.2 });
   // A trilha sobe para o norte, com a mata dos dois lados.
-  await j.andarAte({ x: 59, z: 39 }, { perto: 1.5 });
+  await j.andarAte({ x: 95, z: 63 }, { perto: 1.5 });
   return j.andarAte(wolfAt, { ate: async () => (await j.estado()).combat !== null });
 }
 
@@ -173,7 +173,7 @@ export async function percursoCompleto(j, passo) {
   for (let i = 0; i < 200 && (await j.estado()).balances.padaria === 35; i++) await j.quadros(20);
   await j.tecla("p");
   await j.tecla("Space", 15);
-  for (const [id, ponto] of [["padaria", { x: 51, z: 40.5 }], ["roca", { x: 43, z: 61.8 }]]) {
+  for (const [id, ponto] of [["padaria", { x: 87, z: 64.5 }], ["roca", { x: 79, z: 85.8 }]]) {
     const p = await j.tela(ponto);
     const visivel = await j.page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id === "cena", [p.x, p.y]);
     if (visivel) await j.clicar(p.x, p.y);
@@ -217,7 +217,7 @@ export async function derrotaEFuga(j, passo) {
   j.exigir(await encontrarLobo(j), "não encontrei o lobo");
   await lutar(j, () => "defender");
   let s = await j.estado();
-  j.exigir(s.hp === 30 && s.wolfAlive && Math.hypot(s.hero.x - 46.5, s.hero.z - 49.5) < 0.1, "o resgate não trouxe o herói ferido à vila");
+  j.exigir(s.hp === 30 && s.wolfAlive && Math.hypot(s.hero.x - 82.5, s.hero.z - 73.5) < 0.1, "o resgate não trouxe o herói ferido à vila");
   j.exigir(!s.combat && !s.pauses.includes("combate"), "pausa de combate presa após a derrota");
   await conferir(j, "resgate");
 
@@ -264,7 +264,7 @@ async function ocultar(page) {
 export async function trocarDeMundo(j, passo) {
   passo("automático do primeiro mundo");
   await j.abrir();
-  j.exigir(await j.andarAte({ x: 51, z: 49 }, { perto: 1 }), "não andei pela vila");
+  j.exigir(await j.andarAte({ x: 87, z: 73 }, { perto: 1 }), "não andei pela vila");
   await j.quadros(20);
   await ocultar(j.page);
   const marca = (await j.estado()).hero;
@@ -579,7 +579,7 @@ export async function povoado(j, passo) {
   const convite = async (texto) => (await j.texto(".convite"))?.includes(texto);
   const irAte = async (ponto, texto) => j.andarAte(ponto, { ate: async () => convite(texto), tentativas: 45 });
   const viajar = async (nome) => {
-    const fim = nome === "Vau" ? { x: 0.6, z: 48 } : { x: 195.4, z: 40 };
+    const fim = nome === "Vau" ? { x: 0.6, z: 72 } : { x: 243.4, z: 40 };
     j.exigir(await irAte(fim, "Viajar"), `não cheguei à saída para ${nome}`);
     const antes = (await j.estado()).tick;
     await j.tecla("e", 10);
@@ -624,12 +624,12 @@ export async function povoado(j, passo) {
   await viajar("Vau");
   j.exigir((await j.texto(".titulo")) === "Vau das Pedras", "o título não mudou");
   // A vida sozinho tem roteiro próprio; aqui a cabana já está de pé.
-  await j.page.evaluate(() => window.legado.game.economy.state.sites.push({ id: "obra-800", blueprint: "cabana", x: 135, z: 33, delivered: { tora: 6 }, progress: 600, state: "pronta" }));
-  await j.andarAte({ x: 141, z: 39 }, { perto: 1.5 });
+  await j.page.evaluate(() => window.legado.game.economy.state.sites.push({ id: "obra-800", blueprint: "cabana", x: 183, z: 33, delivered: { tora: 6 }, progress: 600, state: "pronta" }));
+  await j.andarAte({ x: 189, z: 39 }, { perto: 1.5 });
   await j.tecla("Space", 15);
   await j.tecla("b");
   let pedido = false;
-  for (const lot of [{ x: 142.5, z: 36 }, { x: 139.5, z: 34 }, { x: 137.5, z: 36 }, { x: 134.5, z: 38 }, { x: 137.5, z: 43 }, { x: 139.5, z: 42 }]) {
+  for (const lot of [{ x: 190.5, z: 36 }, { x: 187.5, z: 34 }, { x: 185.5, z: 36 }, { x: 182.5, z: 38 }, { x: 185.5, z: 43 }, { x: 187.5, z: 42 }]) {
     const p = await j.tela(lot);
     await j.page.mouse.move(p.x, p.y);
     await j.quadros(1);
@@ -659,7 +659,16 @@ export async function povoado(j, passo) {
   await j.botao('[data-id="celina"]');
   j.exigir(/longe daqui/i.test((await ficha()) ?? ""), `a ficha de longe deveria avisar: ${await ficha()}`);
   await j.tecla("Escape");
-  j.exigir(await irAte({ x: 40.5, z: 41.5 }, "Dormir") || (await convite("Dormir")), "não cheguei à estalagem");
+  j.exigir(await irAte({ x: 76.5, z: 65.5 }, "Entrar") || (await convite("Entrar")), "não cheguei à estalagem");
+  await j.tecla("e", 10);
+  const naSala = (id, dz = 0) => j.page.evaluate(({ id, dz }) => {
+    const { inside } = window.legado, { access } = inside.plan.map.spots.find((s) => s.id === id);
+    Object.assign(inside.hero, { x: access.x, z: access.z + dz, path: [] });
+  }, { id, dz });
+  await naSala("camas");
+  await j.quadros(4);
+  j.exigir(await convite("Dormir"), "não dá para dormir no quarto da estalagem");
+  await conferir(j, "dentro da estalagem");
   const cartaNova = () => j.page.isVisible(".abre-menu.nova");
   for (let noite = 0; noite < 6 && !(await cartaNova()); noite++) {
     await j.tecla("e", 5);
@@ -671,6 +680,10 @@ export async function povoado(j, passo) {
   await conferir(j, "diário");
   await j.foto("09-carta");
   await j.tecla("Escape");
+  await naSala("sair", -0.9);
+  await j.quadros(4);
+  await j.tecla("e", 10);
+  j.exigir(await convite("Entrar"), "não saí da estalagem");
 
   passo("voltar, conversar e trocar o prefeito");
   await viajar("Vau");
@@ -788,16 +801,16 @@ export async function arquivo(j, passo) {
   const irAte = async (ponto, texto) => j.andarAte(ponto, { ate: async () => convite(texto), tentativas: 45 });
   passo("viajar e entrar");
   await j.abrir();
-  j.exigir(await irAte({ x: 0.6, z: 48 }, "Viajar"), "não cheguei à estrada");
+  j.exigir(await irAte({ x: 0.6, z: 72 }, "Viajar"), "não cheguei à estrada");
   await j.tecla("e", 10);
-  j.exigir(await irAte({ x: 136.5, z: 32.5 }, "Entrar"), "não cheguei à porta do Arquivo");
+  j.exigir(await irAte({ x: 184.5, z: 32.5 }, "Entrar"), "não cheguei à porta do Arquivo");
   await j.tecla("e", 15);
   await j.foto("12-arquivo");
   await conferir(j, "dentro do Arquivo");
 
   passo("enfrentar a sentinela");
   const fighting = () => j.page.evaluate(() => window.legado.adventure.encounter !== null);
-  await j.andarAte({ x: 216, z: 22.5 }, { ate: fighting, tentativas: 45 });
+  await j.andarAte({ x: 264, z: 22.5 }, { ate: fighting, tentativas: 45 });
   if (!j.exigir(await fighting(), "a sentinela não atacou")) return;
   await conferir(j, "combate no Arquivo");
   await j.foto("13-sentinela");
@@ -806,7 +819,7 @@ export async function arquivo(j, passo) {
   j.exigir(!(await fighting()), "o combate não terminou");
 
   passo("ler a inscrição");
-  j.exigir(await irAte({ x: 212, z: 18 }, "Ler"), "não cheguei à inscrição");
+  j.exigir(await irAte({ x: 260, z: 18 }, "Ler"), "não cheguei à inscrição");
   await j.tecla("e", 5);
   j.exigir(/sinais/i.test((await j.texto(".dialogo")) ?? ""), "a inscrição não abriu");
   await conferir(j, "inscrição");
@@ -814,10 +827,10 @@ export async function arquivo(j, passo) {
   await j.tecla("Escape");
 
   passo("sair");
-  j.exigir(await irAte({ x: 216, z: 28.5 }, "Sair"), "não cheguei à saída");
+  j.exigir(await irAte({ x: 264, z: 28.5 }, "Sair"), "não cheguei à saída");
   await j.tecla("e", 15);
   const { hero } = await j.estado();
-  j.exigir(hero.x > 100 && hero.x < 200, "não voltei ao Vau");
+  j.exigir(hero.x > 148 && hero.x < 244, "não voltei ao Vau");
 }
 
 /** Uma ruína inteira: a prova, a porta, quem a guarda, a magia e a peça com história. */
@@ -899,7 +912,7 @@ export async function ruinaNoCelular(j, passo) {
 export async function corredor(j, passo) {
   passo("andar com W no Arquivo");
   await j.abrir();
-  await j.page.evaluate(() => Object.assign(window.legado.hero, { x: 216, z: 28.5, path: [] }));
+  await j.page.evaluate(() => Object.assign(window.legado.hero, { x: 264, z: 28.5, path: [] }));
   await j.quadros(20);
   await j.soltarTempo();
   const fighting = () => j.page.evaluate(() => window.legado.adventure.encounter !== null);
@@ -917,7 +930,7 @@ export async function arquivoNoCelular(j, passo) {
   j.toque = true;
   passo("entrar");
   await j.abrir();
-  await j.page.evaluate(() => Object.assign(window.legado.hero, { x: 136.5, z: 32.5, path: [] }));
+  await j.page.evaluate(() => Object.assign(window.legado.hero, { x: 184.5, z: 32.5, path: [] }));
   await j.quadros(20);
   await j.botao(".convite", 15);
   const estado = () => j.page.evaluate(() => ({ ...window.legado.adventure.dungeon, luta: window.legado.adventure.encounter, x: window.legado.hero.x, z: window.legado.hero.z, pausas: window.legado.clock.pauses }));
@@ -933,7 +946,7 @@ export async function arquivoNoCelular(j, passo) {
     await j.quadros(30);
   };
   passo("tocar na sentinela não quebra");
-  const alvo = await j.tela({ x: 216, z: 22.5 });
+  const alvo = await j.tela({ x: 264, z: 22.5 });
   await j.clicar(alvo.x, alvo.y - 20);
   await j.quadros(10);
   j.exigir(!(await estado()).luta || true, "");
@@ -942,7 +955,7 @@ export async function arquivoNoCelular(j, passo) {
   passo("andar por toques até a sentinela");
   for (let i = 0; i < 12 && !(await estado()).luta; i++) {
     const { z } = await estado();
-    await tocar(216, Math.max(22.5, z - 3));
+    await tocar(264, Math.max(22.5, z - 3));
   }
   let s = await estado();
   if (!j.exigir(s.luta, `tocando não cheguei à sentinela: ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`)) return;
@@ -956,7 +969,7 @@ export async function arquivoNoCelular(j, passo) {
   passo("ler a inscrição");
   for (let i = 0; i < 16 && !(await j.texto(".convite"))?.includes("Ler"); i++) {
     const { z } = await estado();
-    await tocar(z > 20.5 ? 216 : 212.5, z > 20.5 ? z - 2.5 : 18);
+    await tocar(z > 20.5 ? 264 : 260.5, z > 20.5 ? z - 2.5 : 18);
   }
   s = await estado();
   if (!j.exigir((await j.texto(".convite"))?.includes("Ler"), `não cheguei à inscrição: ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`)) return;
@@ -982,10 +995,10 @@ export async function sobrevivencia(j, passo) {
     s.money.balances.heroi = (s.money.balances.heroi ?? 0) + amount;
     s.money.balances.recompensa = 0;
     s.money.ledger.push({ day: 1, from: "recompensa", to: "heroi", amount, reason: "missão" });
-    Object.assign(hero, { x: 50, z: 43.7, path: [] });
+    Object.assign(hero, { x: 86, z: 67.7, path: [] });
   });
   await j.quadros(30);
-  const p = await j.tela({ x: 50, z: 41.5 });
+  const p = await j.tela({ x: 86, z: 65.5 });
   await j.clicar(p.x, p.y, 4);
   if (!j.exigir(await j.acao('[data-act="take:padaria"]'), "a padaria não ofereceu provisão")) return;
   await conferir(j, "padaria");
@@ -1007,12 +1020,12 @@ export async function sobrevivencia(j, passo) {
     const { adventure, hero, game } = window.legado;
     adventure.hp = 40;
     adventure.dungeon = { defeated: [], read: ["arquivo"], party: [], armed: true, rival: { stage: "acampados", day: 1 + Math.floor(game.world.tick / 4800) } };
-    Object.assign(hero, { x: 132.5, z: 39.5, path: [] });
+    Object.assign(hero, { x: 180.5, z: 39.5, path: [] });
   });
   await j.quadros(30);
   await j.soltarTempo();
   const fighting = () => j.page.evaluate(() => window.legado.adventure.encounter !== null);
-  await j.andarAte({ x: 132.5, z: 36.5 }, { ate: fighting, tentativas: 20 });
+  await j.andarAte({ x: 180.5, z: 36.5 }, { ate: fighting, tentativas: 20 });
   if (!j.exigir(await fighting(), "o líder rival não lutou")) return;
   await conferir(j, "combate com os Cinzentos");
   await j.foto("19-cinzentos");
@@ -1229,6 +1242,62 @@ export async function telhadosESom(j, passo) {
 export async function telhadosNoCelular(j, passo) {
   j.toque = true;
   await telhadosESom(j, passo);
+}
+
+/** Entrar em cada prédio pela porta, ver quem está lá, bater num quarto alheio e sair. */
+export async function interiores(j, passo) {
+  await j.abrir();
+  const dentro = () => j.page.evaluate(() => {
+    const { inside } = window.legado;
+    return inside && { id: inside.plan.id, gente: inside.guests.map((g) => g.id), x: inside.hero.x, z: inside.hero.z };
+  });
+  const naPorta = async (id) => {
+    await j.page.evaluate((id) => {
+      const { game } = window.legado, { x, z } = game.economy.context.data.places.find((p) => p.id === id).access;
+      Object.assign(game.hero, { x, z, path: [] });
+      game.heroPrev = { x, z };
+    }, id);
+    await j.quadros(4);
+  };
+  const naSala = async (spot, dz = 0) => {
+    await j.page.evaluate(({ spot, dz }) => {
+      const { inside } = window.legado, { access } = inside.plan.map.spots.find((s) => s.id === spot);
+      Object.assign(inside.hero, { x: access.x, z: access.z + dz, path: [] });
+    }, { spot, dz });
+    await j.quadros(4);
+  };
+  for (const id of ["padaria", "ferraria", "restaurante", "estalagem"]) {
+    passo(`entrar e sair: ${id}`);
+    await naPorta(id);
+    j.exigir(/Entrar/.test((await j.texto(".convite")) ?? ""), `sem convite para entrar: ${await j.texto(".convite")}`);
+    await j.botao(".convite", 10);
+    j.exigir((await dentro())?.id === id, `não entrei em ${id}`);
+    const { tick } = await j.estado(), antes = await dentro();
+    await j.quadros(60);
+    j.exigir((await j.estado()).tick > tick, "a vila parou enquanto o herói estava dentro");
+    await conferir(j, `dentro: ${id}`);
+    await j.foto(`90-${id}`);
+    await naSala("balcao");
+    await j.tecla("e", 6);
+    j.exigir(await j.page.isVisible(".ficha:not([hidden])") || await j.page.isVisible(".dialogo:not([hidden])"), "o balcão não respondeu");
+    if (await j.page.isVisible(".dialogo:not([hidden])")) await j.tecla("Escape", 4);
+    else await j.botao('[data-a="fechar"]', 4);
+    if (id === "estalagem") {
+      await naSala("quarto2");
+      await j.tecla("e", 4);
+      j.exigir((await dentro())?.id === id, "bater à porta tirou o herói da sala");
+      await naSala("camas");
+      j.exigir(/Dormir/.test((await j.texto(".convite")) ?? ""), "o quarto do herói não deixa dormir");
+    }
+    j.exigir(Math.hypot(antes.x - (await dentro()).x, antes.z - (await dentro()).z) > 0.5, "o herói não saiu do lugar");
+    await naSala("sair", -0.9);
+    await j.botao(".convite", 8);
+    j.exigir((await dentro()) === null, `não saí de ${id}`);
+  }
+}
+export async function interioresNoCelular(j, passo) {
+  j.toque = true;
+  await interiores(j, passo);
 }
 
 /** Fundar uma organização, virar reino e ver retrato e barras nas fichas. */
@@ -1668,7 +1737,7 @@ export async function construcoesNovas(j, passo) {
   await j.abrir();
   await j.page.waitForTimeout(800);
   passo("olhar os quatro cantos da vila");
-  const vistas = [[46.5, 47], [40, 42], [52, 40], [51, 58]];
+  const vistas = [[82.5, 71], [76, 66], [88, 64], [87, 82]];
   for (let n = 0; n < 4; n++) {
     await j.page.evaluate(([x, z]) => window.legado.scene.lookAt({ x, z }), vistas[n]);
     await j.quadros(12);
@@ -1687,7 +1756,7 @@ export async function construcoesNovas(j, passo) {
     });
     j.exigir(escuro < 0.2, `vista ${n} com ${Math.round(escuro * 100)}% da tela preta`);
   }
-  for (const [nome, x, z] of [["Padaria", 50, 41.5], ["Estalagem", 40.5, 39.5], ["Ferraria", 37.5, 44.5], ["Serraria", 53.5, 57]]) {
+  for (const [nome, x, z] of [["Padaria", 86, 65.5], ["Estalagem", 76.5, 63.5], ["Ferraria", 73.5, 68.5], ["Serraria", 89.5, 81]]) {
     passo(`abrir a ficha: ${nome}`);
     await j.page.evaluate((p) => window.legado.scene.lookAt(p), { x: x + 1, z: z + 1 });
     await j.quadros(12);
@@ -1711,7 +1780,7 @@ export async function viajantes(j, passo) {
   passo("esperar o mercador montar a barraca");
   await ate(() => window.legado.game.economy.state.travelers.here.some((t) => t.kind === "mercador" && t.step?.goal === "vender" && t.arrived));
   await j.page.evaluate(() => (window.legado.clock.speed = 1));
-  await j.page.evaluate(() => window.legado.scene.lookAt({ x: 49, z: 47 }));
+  await j.page.evaluate(() => window.legado.scene.lookAt({ x: 85, z: 71 }));
   await j.quadros(14);
   const mercador = await j.page.evaluate(() => {
     const t = window.legado.game.economy.state.travelers.here.find((o) => o.kind === "mercador");
@@ -1723,7 +1792,7 @@ export async function viajantes(j, passo) {
   j.exigir((await j.texto(".ficha"))?.includes(mercador.name), `a ficha do mercador não abriu: ${await j.texto(".ficha")}`);
   await j.foto("mercador");
   passo("abrir a mercadoria exposta");
-  const feira = await j.tela({ x: 49, z: 46.5 });
+  const feira = await j.tela({ x: 85, z: 70.5 });
   await j.clicar(feira.x, feira.y - 12);
   await j.quadros(4);
   j.exigir((await j.texto(".ficha"))?.includes("Mercador de passagem"), `a ficha da mercadoria não abriu: ${await j.texto(".ficha")}`);
@@ -1746,14 +1815,14 @@ export async function pesca(j, passo) {
   await j.page.evaluate(() => (window.legado.clock.speed = 1));
   await j.page.evaluate(() => {
     const { hero } = window.legado.game;
-    Object.assign(hero, { x: 50.5, z: 79.5 });
-    window.legado.scene.lookAt({ x: 51, z: 79 });
+    Object.assign(hero, { x: 86.5, z: 103.5 });
+    window.legado.scene.lookAt({ x: 87, z: 103 });
   });
   await j.quadros(14);
   j.exigir(await j.page.evaluate(() => { const g = window.legado.game; return g.world.villagers.find((v) => v.id === "zeca").errand; }), "o pescador largou a pesca");
   await j.foto("lago");
   passo("abrir a ficha da cabana e pescar");
-  const cabana = await j.tela({ x: 50.5, z: 78 });
+  const cabana = await j.tela({ x: 86.5, z: 102 });
   await j.clicar(cabana.x, cabana.y - 30);
   await j.quadros(4);
   const ficha = await j.texto(".ficha");
@@ -1772,7 +1841,7 @@ export async function mesaEMoveis(j, passo) {
   j.exigir(await feito("prato"), "nenhuma peixada foi feita");
   j.exigir(await feito("mesa"), "nenhuma mesa foi feita");
   await j.page.evaluate(() => (window.legado.clock.speed = 1));
-  for (const [nome, x, z, ficha] of [["restaurante", 50, 37.3, /Restaurante[\s\S]*(peixada|prato)/i], ["marcenaria", 51.5, 62, /Marcenaria[\s\S]*mesa/i]]) {
+  for (const [nome, x, z, ficha] of [["restaurante", 86, 61.3, /Restaurante[\s\S]*(peixada|prato)/i], ["marcenaria", 87.5, 86, /Marcenaria[\s\S]*mesa/i]]) {
     passo(`ver ${nome} e abrir a ficha`);
     await j.page.evaluate(([a, b]) => {
       Object.assign(window.legado.game.hero, { x: a, z: b });
@@ -1802,9 +1871,9 @@ export async function carneECouro(j, passo) {
   j.exigir(await feito("roupa"), "nenhuma roupa foi feita");
   await j.page.evaluate(() => (window.legado.clock.speed = 1));
   for (const [nome, x, z, ax, az, ficha] of [
-    ["chiqueiro", 46.5, 68, 43.4, 68, /Chiqueiro[\s\S]*porco/i],
-    ["acougue", 51.5, 69.4, 51.2, 66.6, /Açougue[\s\S]*linguiça/i],
-    ["curtume", 51.5, 73.4, 51.6, 71, /Curtume[\s\S]*roupa de couro/i],
+    ["chiqueiro", 82.5, 92, 79.4, 92, /Chiqueiro[\s\S]*porco/i],
+    ["acougue", 87.5, 93.4, 87.2, 90.6, /Açougue[\s\S]*linguiça/i],
+    ["curtume", 87.5, 97.4, 87.6, 95, /Curtume[\s\S]*roupa de couro/i],
   ]) {
     passo(`ver ${nome} e abrir a ficha`);
     await j.page.evaluate(([a, b]) => {
@@ -1917,8 +1986,8 @@ export async function vidaPropria(j, passo) {
   j.exigir((await naFesta()) >= 6, "quase ninguém foi à festa");
   await j.page.evaluate(() => {
     window.legado.clock.speed = 1;
-    Object.assign(window.legado.game.hero, { x: 43.5, z: 44.5 });
-    window.legado.scene.lookAt({ x: 43.5, z: 42.5 });
+    Object.assign(window.legado.game.hero, { x: 79.5, z: 68.5 });
+    window.legado.scene.lookAt({ x: 79.5, z: 66.5 });
   });
   await j.quadros(6);
   await j.foto("festa");
@@ -1961,11 +2030,11 @@ export async function quarteiroes(j, passo) {
   passo("chegar a um Vau já fundado");
   await j.page.evaluate(() => {
     const { game } = window.legado, { state } = game.economy;
-    state.sites.push({ id: "obra-900", blueprint: "abrigo", x: 138, z: 33, delivered: { tabua: 2 }, progress: 200, state: "pronta", payer: "heroi" });
+    state.sites.push({ id: "obra-900", blueprint: "abrigo", x: 186, z: 33, delivered: { tabua: 2 }, progress: 200, state: "pronta", payer: "heroi" });
     state.money.balances.heroi = (state.money.balances.heroi ?? 0) + 200;
     state.money.ledger.push({ day: 1, from: null, to: "heroi", amount: 200, reason: "moedas de fora" });
-    Object.assign(game.hero, { x: 141, z: 39.5, path: [] });
-    game.heroPrev = { x: 141, z: 39.5 };
+    Object.assign(game.hero, { x: 189, z: 39.5, path: [] });
+    game.heroPrev = { x: 189, z: 39.5 };
   });
   await j.quadros(4);
   const naTela = async (alvo) => {
@@ -1974,13 +2043,13 @@ export async function quarteiroes(j, passo) {
     const p = await j.tela(alvo);
     await j.clicar(p.x, p.y);
   };
-  await naTela({ x: 139.5, z: 34 });
+  await naTela({ x: 187.5, z: 34 });
   await j.botao('[data-act="invite"]');
   await j.foto("abrigo");
   await j.botao('[data-act="plan"]');
   await j.quadros(2);
   passo("escolher o quarteirão e o destino");
-  const alvo = { x: 155.5, z: 35 };
+  const alvo = { x: 203.5, z: 35 };
   await j.page.evaluate((p) => window.legado.scene.lookAt(p), alvo);
   await j.quadros(3);
   await j.foto("plano");
@@ -2012,7 +2081,7 @@ export async function quarteiroes(j, passo) {
     state.quarters.push({ id: "q1", use: "moradia", phase: "pronto", payer: "heroi", since: 1 });
     window.legado.clock.speed = 1;
   });
-  const casas = { x: 146.5, z: 36.5 };
+  const casas = { x: 194.5, z: 36.5 };
   await naTela(casas);
   if (!(await j.page.evaluate(() => document.querySelector('[data-act="house:q1"]')))) await naTela(casas);
   await j.botao('[data-act="house:q1"]');
@@ -2032,7 +2101,7 @@ export async function quarteiroes(j, passo) {
     state.money.ledger.push({ day: 1, from: null, to: "heroi", amount: 200, reason: "moedas de fora" });
     window.legado.clock.speed = 1;
   });
-  const oficina = { x: 165, z: 35 };
+  const oficina = { x: 213, z: 35 };
   await naTela(oficina);
   if (!(await j.page.evaluate(() => document.querySelector('[data-act="shop:q3/moinho"]')))) await naTela(oficina);
   await j.foto("oficios");
@@ -2042,7 +2111,7 @@ export async function quarteiroes(j, passo) {
   for (let n = 0; n < 1800 && !(await moinho()); n++) await j.quadros(6);
   j.exigir(await moinho(), "o moinho não abriu");
   await j.page.evaluate(() => (window.legado.clock.speed = 1));
-  await naTela({ x: 164.5, z: 35.5 });
+  await naTela({ x: 212.5, z: 35.5 });
   const loja = await j.texto(".ficha");
   j.exigir(/Moinho e padaria do Vau/.test(loja ?? "") && /você/.test(loja ?? ""), `a ficha do moinho não abriu: ${loja}`);
   await j.foto("moinho");
@@ -2056,10 +2125,10 @@ export async function defeso(j, passo) {
   passo("lobo e perdizes perto da clareira");
   await j.page.evaluate(() => {
     const { game } = window.legado, { state } = game.economy, { hunt } = state.home;
-    Object.assign(game.hero, { x: 133.5, z: 41.5, path: [], moving: false });
-    game.heroPrev = { x: 133.5, z: 41.5 };
+    Object.assign(game.hero, { x: 181.5, z: 41.5, path: [], moving: false });
+    game.heroPrev = { x: 181.5, z: 41.5 };
     const pick = (kind, n) => hunt.wild.filter((b) => b.kind === kind)[n];
-    [[pick("lobo", 0), 137.6, 43], [pick("perdiz", 0), 130.6, 40.5], [pick("perdiz", 1), 130.2, 42.5]].forEach(([b, x, z]) =>
+    [[pick("lobo", 0), 185.6, 43], [pick("perdiz", 0), 178.6, 40.5], [pick("perdiz", 1), 178.2, 42.5]].forEach(([b, x, z]) =>
       Object.assign(b, { x, z, prevX: x, prevZ: z, to: null, mood: "cisca", left: 400 }));
     state.stock.rancho.couro = 4;
     state.ledger.push({ tick: game.world.tick, item: "couro", amount: 4, reason: "teste" });
@@ -2094,14 +2163,14 @@ export async function vizinho(j, passo) {
   passo("uma cabana com comida guardada");
   await j.page.evaluate(() => {
     const { game } = window.legado, { state } = game.economy;
-    state.sites.push({ id: "obra-810", blueprint: "cabana", x: 135, z: 33, delivered: { tora: 6 }, progress: 0, state: "pronta" });
+    state.sites.push({ id: "obra-810", blueprint: "cabana", x: 183, z: 33, delivered: { tora: 6 }, progress: 0, state: "pronta" });
     state.home.nights = 4;
     for (const [item, amount] of [["legume", 8], ["tora", 6]]) {
       state.stock.rancho[item] = (state.stock.rancho[item] ?? 0) + amount;
       state.ledger.push({ tick: game.world.tick, item, amount, reason: "teste" });
     }
-    Object.assign(game.hero, { x: 136.5, z: 38.5, path: [], moving: false });
-    game.heroPrev = { x: 136.5, z: 38.5 };
+    Object.assign(game.hero, { x: 184.5, z: 38.5, path: [], moving: false });
+    game.heroPrev = { x: 184.5, z: 38.5 };
     window.legado.clock.speed = 16;
   });
   const iara = () => j.page.evaluate(() => {
@@ -2111,10 +2180,10 @@ export async function vizinho(j, passo) {
   let quem;
   for (let n = 0; n < 200; n++) {
     quem = await iara();
-    if (quem.fase === "vem" && Math.hypot(quem.x - 136.5, quem.z - 36.5) < 3 && quem.parada) break;
+    if (quem.fase === "vem" && Math.hypot(quem.x - 184.5, quem.z - 36.5) < 3 && quem.parada) break;
     await j.quadros(10);
   }
-  j.exigir(quem.fase === "vem" && quem.x < 141, `ninguém chegou à porta: ${JSON.stringify(quem)}`);
+  j.exigir(quem.fase === "vem" && quem.x < 189, `ninguém chegou à porta: ${JSON.stringify(quem)}`);
   await j.page.evaluate(() => { window.legado.clock.speed = 1; });
   await j.page.evaluate(({ x, z }) => {
     const { game } = window.legado;
@@ -2140,7 +2209,7 @@ export async function vizinho(j, passo) {
   } else await j.tecla("b");
   await j.quadros(3);
   const obra = () => j.page.evaluate(() => window.legado.game.economy.state.sites.find((s) => s.blueprint === "abrigo"));
-  for (const lote of [{ x: 142.5, z: 36 }, { x: 140.5, z: 36 }, { x: 139.5, z: 34 }, { x: 134.5, z: 41 }, { x: 133.5, z: 39 }, { x: 137.5, z: 41 }]) {
+  for (const lote of [{ x: 190.5, z: 36 }, { x: 188.5, z: 36 }, { x: 187.5, z: 34 }, { x: 182.5, z: 41 }, { x: 181.5, z: 39 }, { x: 185.5, z: 41 }]) {
     const q = await j.tela(lote);
     if (!j.toque) await j.page.mouse.move(q.x, q.y);
     await j.quadros(2);
@@ -2196,7 +2265,7 @@ export async function rancho(j, passo) {
   }, [tipo, pular]);
 
   passo("chegar à clareira");
-  await por({ x: 134.6, z: 38.6 });
+  await por({ x: 182.6, z: 38.6 });
   await conferir(j, "acampamento");
   await j.foto("acampamento");
   await j.page.evaluate(() => { window.legado.clock.speed = 4; });
@@ -2209,14 +2278,14 @@ export async function rancho(j, passo) {
   j.exigir((await j.estado()).rancho.tora === 6, `lenha: ${JSON.stringify((await j.estado()).rancho)}`);
 
   passo("marcar e erguer a cabana");
-  await por({ x: 137.5, z: 39.5 });
+  await por({ x: 185.5, z: 39.5 });
   if (j.toque) {
     await j.botao(".abre-menu");
     await j.page.getByRole("button", { name: /Construir/ }).first().click();
   } else await j.tecla("b");
   await j.quadros(3);
   let marcada = null;
-  for (const lote of [{ x: 137.5, z: 35 }, { x: 142.5, z: 36 }, { x: 136.5, z: 34 }, { x: 138.5, z: 35 }, { x: 137.5, z: 36 }, { x: 134.5, z: 41 }]) {
+  for (const lote of [{ x: 185.5, z: 35 }, { x: 190.5, z: 36 }, { x: 184.5, z: 34 }, { x: 186.5, z: 35 }, { x: 185.5, z: 36 }, { x: 182.5, z: 41 }]) {
     const p = await j.tela(lote);
     if (!j.toque) await j.page.mouse.move(p.x, p.y);
     await j.quadros(2);
@@ -2236,7 +2305,7 @@ export async function rancho(j, passo) {
   await j.foto("cabana");
 
   passo("cuidar da horta e pescar");
-  await por({ x: 138.5, z: 43 });
+  await por({ x: 186.5, z: 43 });
   await servico("Cavar");
   j.exigir((await j.estado()).horta.includes("lavrado"), "o canteiro não foi cavado");
   await por(await junto("water"));
@@ -2247,11 +2316,11 @@ export async function rancho(j, passo) {
   const bichos = (await j.estado()).caca;
   for (let tiro = 0; tiro < 12 && !(await j.estado()).rancho.carne; tiro++) {
     // Um coelho distraído ao lado, longe da água e do rancho; quem atira já tem prática.
-    await por({ x: 141, z: 39.4 });
+    await por({ x: 189, z: 39.4 });
     await j.page.evaluate(() => {
       const { state } = window.legado.game.economy, coelho = state.home.hunt.wild.find((b) => b.kind === "coelho");
       state.person.skills.caca = 90;
-      Object.assign(coelho, { x: 144, z: 39.4, prevX: 144, prevZ: 39.4, mood: "cisca", to: null, left: 300 });
+      Object.assign(coelho, { x: 192, z: 39.4, prevX: 192, prevZ: 39.4, mood: "cisca", to: null, left: 300 });
     });
     await j.quadros(6);
     if (!tiro) await j.foto("caca");
@@ -2263,7 +2332,7 @@ export async function rancho(j, passo) {
   }
   j.exigir((await j.estado()).rancho.carne === 1, "a caça não chegou ao rancho");
   j.exigir((await j.estado()).caca === bichos - 1, "o bicho caçado continua na mata");
-  await por({ x: 134.6, z: 38.6 });
+  await por({ x: 182.6, z: 38.6 });
   if (!(await j.estado()).rancho.tora) await j.page.evaluate(() => {
     const { state } = window.legado.game.economy;
     state.stock.rancho.tora = 1;
@@ -2274,7 +2343,7 @@ export async function rancho(j, passo) {
   j.exigir((await j.estado()).rancho.defumado === 1, "a carne não foi defumada");
 
   passo("ver a ficha e dormir");
-  await por({ x: 134.6, z: 38.6 });
+  await por({ x: 182.6, z: 38.6 });
   await j.foto("rancho");
   const dia = (await j.estado()).tick;
   j.exigir((await convite())?.includes("Dormir"), `não dá para dormir no rancho: ${await convite()}`);

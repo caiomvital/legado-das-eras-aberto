@@ -177,7 +177,7 @@ it("três dias com pedidos e cancelamentos geram apenas capturas válidas", () =
   const e = game.economy!.state;
   const bad = new Set<string>();
   for (let tick=1; tick<=3*TICKS_PER_DAY; tick++) {
-    if (tick % 700 === 1) orderBuilding(context,e,v.ground,game.world,game.hero,BLUEPRINTS[0]!,[34,38,36][tick%3]!,52 + (tick%5));
+    if (tick % 700 === 1) orderBuilding(context,e,v.ground,game.world,game.hero,BLUEPRINTS[0]!,[70,74,72][tick%3]!,76 + (tick%5));
     if (tick % 1100 === 0) cancelSite(context,e,game.world,e.sites.find(s=>s.state==="obra")?.id ?? "");
     step();
     const reason = validateState(game, captureState(game));
@@ -199,7 +199,7 @@ it("o conferente recusa posições, tarefas e obras impossíveis", () => {
   expect(broken(s => { s.hero.x = -5; })).not.toBeNull();
   expect(broken(s => { s.hero.path = [{x: 999, z: 1}]; })).not.toBeNull();
   expect(broken(s => { s.world.villagers[0]!.step = 99; })).not.toBeNull();
-  expect(broken(s => { s.economy!.sites.push({id:"x", blueprint:"banca", x:98, z:2, delivered:{}, progress:0, state:"obra"}); })).not.toBeNull();
+  expect(broken(s => { s.economy!.sites.push({id:"x", blueprint:"banca", x:143, z:2, delivered:{}, progress:0, state:"obra"}); })).not.toBeNull();
   expect(broken(s => { s.economy!.jobs.push({id:999, worker:"dora", kind:"produce", place:"patio", recipe:"serrar", phase:"guardar"}); })).not.toBeNull();
 });
 

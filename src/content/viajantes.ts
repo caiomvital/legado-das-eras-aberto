@@ -1,6 +1,6 @@
 /** Quem passa pela Vila do Cedro. Valores ajustáveis. */
 import type { TravelRules } from "../sim/travelers";
-import { town, TOWN_SIZE } from "./vila";
+import { town, TOWN_SIZE, WEST_ROAD } from "./vila";
 
 const square = [
   { spot: town(12.5, 14.5), look: town(14, 13), doing: "Bebendo água do poço" },
@@ -12,7 +12,7 @@ const square = [
 export const MARKET = { id: "feira", name: "Mercador de passagem", ...town(16, 14), w: 2, d: 1, access: town(16.5, 15.5) };
 
 export const TRAVEL: TravelRules = {
-  gates: [{ x: 0.5, z: 47.5 }, { x: TOWN_SIZE - 0.5, z: 48.5 }, { x: 46.5, z: 0.5 }, { x: 48.5, z: TOWN_SIZE - 0.5 }],
+  gates: [{ x: 0.5, z: WEST_ROAD - 0.5 }, { x: TOWN_SIZE - 0.5, z: WEST_ROAD + 0.5 }, { x: town(14.5, 0).x, z: 0.5 }, { x: town(16.5, 0).x, z: TOWN_SIZE - 0.5 }],
   names: ["Anselmo", "Berta", "Caetano", "Delfina", "Eliseu", "Firmina", "Gaspar", "Hilda", "Inácio", "Jacira", "Leandro", "Mirela", "Norberto", "Odete", "Plínio", "Quitéria"],
   kinds: [
     {

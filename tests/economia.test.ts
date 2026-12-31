@@ -17,7 +17,7 @@ import { createWorld, tickWorld, type World } from "../src/sim/world";
 
 const BANCA = BLUEPRINTS[0]!;
 /** Lotes livres na clareira. */
-const LOTS = [{ x: 36, z: 56 }, { x: 36, z: 52 }] as const;
+const LOTS = [{ x: 72, z: 80 }, { x: 72, z: 76 }] as const;
 
 function setup(initial?: Stocks, tweak?: (data: EconomyData) => void) {
   const village = createVillage();
@@ -88,6 +88,8 @@ describe("cadeia produtiva", () => {
       data.recipes = [{ id: "queimar", name: "Queimar", placeType: "ferraria", profession: "ferreiro", inputs: { tora: 1 }, outputs: { cinza: 2 }, seconds: 3, at: "local" }];
       data.places = data.places.map((p) => (p.id === "ferraria" ? { ...p, capacity: { tora: 2, cinza: 4 } } : p));
       data.money.initial = { ...data.money.initial, ferraria: 10 };
+      // As duas toras são da cadeia: ninguém as compra para a lareira.
+      data.leisure = { ...data.leisure, wants: [] };
     });
     expect(s.run(2000, () => s.economy.stock["ferraria"]!["cinza"] === 4)).toBe(true);
     expect(totalOf(s.economy, "tora")).toBe(0);
@@ -98,13 +100,14 @@ describe("cadeia produtiva", () => {
     const s = setup({ patio: { tora: 1 } }, (data) => {
       data.workers = data.workers.map((w) => ({ ...w, professions: w.id === "rosa" || w.id === "lia" ? ["carregador"] : [] }));
       data.recipes = data.recipes.filter((r) => r.id === "serrar");
+      data.leisure = { ...data.leisure, wants: [] };
     });
-    // O serviço é distribuído a cada cinco passos.
-    s.run(5);
-    const job = s.economy.jobs[0]!;
+    // O serviço é distribuído a cada dez passos.
+    s.run(10);
+    const job = s.economy.jobs.find((j) => j.kind === "transport")!;
     const distance = (id: string) => {
       const v = s.world.villagers.find((p) => p.id === id)!;
-      return Math.hypot(v.x - 2.5, v.z - 22.5);
+      return Math.hypot(v.x - 70.5, v.z - 78.5);
     };
     expect(job.worker).toBe(distance("rosa") < distance("lia") ? "rosa" : "lia");
   });
@@ -114,7 +117,7 @@ describe("transporte e obra", () => {
   it("material sai da origem, viaja com o transportador e entra no destino", () => {
     const s = setup(SCENARIOS["m3"], (data) => { noLogging(data); data.workers.forEach((w) => (w.aux = [])); });
     expect(s.order(LOTS[0])).toBeNull();
-    s.run(5);
+    s.run(10);
     const worker = s.economy.jobs.find((j) => j.kind === "transport")!.worker;
     expect(s.economy.stock["serraria"]!["tabua"]).toBe(2);
     expect(available(s.data, s.economy, { kind: "place", id: "serraria" }, "tabua")).toBe(1);
@@ -198,16 +201,16 @@ describe("escolha do lote", () => {
   };
 
   it("protege estrada, ponte, água, entradas e pessoas", () => {
-    expect(error(36, 56)).toBeNull();
-    expect(error(34, 47)).toMatch(/estrada/);
-    expect(error(54, 47)).toMatch(/estrada, ponte ou água/);
-    expect(error(54, 40)).toMatch(/água/);
-    expect(error(34, 54)).toMatch(/entrada ou local de trabalho/);
+    expect(error(72, 80)).toBeNull();
+    expect(error(70, 71)).toMatch(/estrada/);
+    expect(error(90, 71)).toMatch(/estrada, ponte ou água/);
+    expect(error(90, 64)).toMatch(/água/);
+    expect(error(70, 78)).toMatch(/entrada ou local de trabalho/);
     const door = doorCell(createVillage().buildings[0]!);
     expect(error(Math.floor(door.x), Math.floor(door.z))).not.toBeNull();
     const s = setup();
-    s.hero.x = 36.5;
-    s.hero.z = 56.5;
+    s.hero.x = 72.5;
+    s.hero.z = 80.5;
     expect(s.order(LOTS[0])).toBe("Há alguém no local");
     expect(s.economy.sites).toEqual([]);
   });
@@ -215,8 +218,8 @@ describe("escolha do lote", () => {
   it("nenhum lote aceito isola entradas", () => {
     const s = setup();
     let accepted = 0;
-    for (let z = 30; z < 62; z++) {
-      for (let x = 30; x < 62; x++) {
+    for (let z = 54; z < 86; z++) {
+      for (let x = 66; x < 98; x++) {
         if (placementError(s.context, s.economy, s.village.ground, [], BANCA, x, z)) continue;
         accepted++;
         const { grid } = s.context;

@@ -67,7 +67,7 @@ describe("vida sozinho no Vau", () => {
     expect(isWalkable(s.grid, x, z)).toBe(true);
     s.go(s.access);
     // Adianta os dias de crescimento; a volta acontece na virada do dia.
-    s.state.felled![key]!.day! -= s.data.wood.regrowDays;
+    s.state.felled![key]!.planted! -= s.data.wood.regrowDays;
     s.step(TICKS_PER_DAY);
     expect(s.state.felled?.[key]).toBeUndefined();
     expect(isWalkable(s.grid, x, z)).toBe(false);
@@ -212,8 +212,8 @@ describe("vida sozinho no Vau", () => {
 
   it("nada disso existe na Vila do Cedro", () => {
     const s = settle();
-    expect(atHomeland(s.rules, { x: 40, z: 40 })).toBe(false);
-    expect(homeOffer(s.context, s.state, { x: 40, z: 40 })).toBeNull();
+    expect(atHomeland(s.rules, { x: 76, z: 64 })).toBe(false);
+    expect(homeOffer(s.context, s.state, { x: 76, z: 64 })).toBeNull();
   });
 
   it("caçar põe carne no rancho; no defeso, quem viu perde a confiança", () => {

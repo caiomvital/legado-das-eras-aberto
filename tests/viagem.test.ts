@@ -54,7 +54,7 @@ describe("viagem ao terreno novo", () => {
     travel(grid, game, routines, REGIONS.vau.exit);
     commandMoveTo(grid, game.hero, { x: REGIONS.vau.x0 + 36, z: 39 });
     expect(game.hero.path.at(-1)!.x).toBeCloseTo(REGIONS.vau.x0 + 36, 0);
-    commandMoveTo(grid, game.hero, { x: 48, z: 47 });
+    commandMoveTo(grid, game.hero, { x: 84, z: 71 });
     expect(game.hero.path.every((p) => regionOf(p).id === "vau")).toBe(true);
   });
 

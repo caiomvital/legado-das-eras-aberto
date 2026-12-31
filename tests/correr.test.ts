@@ -12,7 +12,7 @@ const runner = () => ({ ...createHero(spawn), pace: 0 });
 describe("correr", () => {
   it("trajeto curto se faz andando; no longo, o herói acelera até quase o dobro", () => {
     const hero = runner();
-    commandMoveTo(grid, hero, { x: 56, z: 47.5 });
+    commandMoveTo(grid, hero, { x: 92, z: 71.5 });
     expect(hero.path.length).toBeGreaterThan(0);
     steps(hero, RUN.after - 0.1);
     expect(runBoost(hero)).toBe(1);

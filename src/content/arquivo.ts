@@ -6,7 +6,7 @@ import type { DungeonData } from "../sim/dungeon";
 import { createGrid, setBlocked, type Point } from "../sim/grid";
 import { MAP_SIZE, type Ground, type Village } from "./vila";
 
-export const ARCHIVE_X = 200;
+export const ARCHIVE_X = 248;
 /** Salas e corredores: x, z, largura, profundidade. */
 const FLOOR: [number, number, number, number][] = [
   [13, 25, 6, 5], [14, 21, 4, 4], [10, 16, 12, 5], [14, 12, 4, 4], [10, 7, 12, 5], [14, 5, 4, 2], [11, 1, 10, 4],
@@ -73,7 +73,7 @@ export const DUNGEON: DungeonData = {
   ],
   rival: {
     after: "arquivo", campDays: 2, enterDays: 4,
-    leader: { id: "cinzento", name: "Líder dos Cinzentos", at: { x: 132.5, z: 36.5 }, hp: 40, damage: [6, 9], verb: "corta" },
+    leader: { id: "cinzento", name: "Líder dos Cinzentos", at: { x: 180.5, z: 36.5 }, hp: 40, damage: [6, 9], verb: "corta" },
     rumor: "Gente de capa cinzenta anda perguntando pela porta de pedra do Vau.",
     camped: "Os Cinzentos acamparam no Vau, perto da porta. Se ninguém os barrar, entram em poucos dias.",
     took: "Os Cinzentos entraram, quebraram as sentinelas e saíram com uma arma antiga. As pedras escritas ficaram.",

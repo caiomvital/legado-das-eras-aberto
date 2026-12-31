@@ -58,19 +58,38 @@ const [FRAME_W, FRAME_H] = people.frame as [number, number];
 const TOP = 38, WIDTH = FRAME_W, HEIGHT = TOP + FRAME_H;
 const FEET = 6;
 
-const sheetOf = (picture: CanvasImageSource, x: number, y: number, w: number, h: number) => {
-  const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
-  const pen = canvas.getContext("2d", { willReadFrequently: true })!;
-  pen.drawImage(picture, x, y, w, h, 0, 0, w, h);
-  return { canvas, pen, data: pen.getImageData(0, 0, w, h) };
+/** Trechos das folhas já lidos: ler pontos de uma imagem é caro, e todos partem dos mesmos. */
+const crops = new Map<string, ImageData>();
+const cropOf = (picture: HTMLImageElement, x: number, y: number, w: number, h: number): ImageData => {
+  const key = `${picture === walk ? "p" : "f"}${x},${y},${w},${h}`;
+  let crop = crops.get(key);
+  if (!crop) {
+    const pen = Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d", { willReadFrequently: true })!;
+    pen.drawImage(picture, x, y, w, h, 0, 0, w, h);
+    crops.set(key, (crop = pen.getImageData(0, 0, w, h)));
+  }
+  return crop;
+};
+const painted = (data: ImageData): HTMLCanvasElement => {
+  const canvas = Object.assign(document.createElement("canvas"), { width: data.width, height: data.height });
+  canvas.getContext("2d", { willReadFrequently: true })!.putImageData(data, 0, 0);
+  return canvas;
+};
+const copyOf = (data: ImageData) => new ImageData(new Uint8ClampedArray(data.data), data.width, data.height);
+/** Cabeças e corpos já vestidos, para montar com eles qualquer passo ou carga. */
+const parts = new Map<string, HTMLCanvasElement>();
+const part = (key: string, make: () => HTMLCanvasElement): HTMLCanvasElement => {
+  let canvas = parts.get(key);
+  if (!canvas) parts.set(key, (canvas = make()));
+  return canvas;
 };
 const OUTLINE: RGB = [58, 26, 20], NAPE: RGB = [236, 160, 108];
 
 /** A cabeça de frente ou de costas, com o cabelo e o chapéu de cada um. */
 function head(body: Body, look: Look, back: boolean): HTMLCanvasElement {
   const p = PIECES[body]!, [u, v, w, h] = people.heads[body] as [number, number, number, number];
-  const own = sheetOf(image, p.u, p.v, w, h), d = own.data.data;
-  const shape = sheetOf(walk, u, v + (back ? 40 : 0), w, h).data.data;
+  const own = copyOf(cropOf(image, p.u, p.v, w, h)), d = own.data;
+  const shape = cropOf(walk, u, v + (back ? 40 : 0), w, h).data;
   const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && shape[(y * w + x) * 4 + 3]! > 0;
   const hair = rgb(look.hair), hat = look.hatColor && look.hat !== "chef" ? rgb(look.hatColor) : null;
   const brim = look.hat === "faixa" ? [0.2, 0.29] : look.hat === "boina" ? [0, 0.24] : [0, 0.27];
@@ -91,15 +110,14 @@ function head(body: Body, look: Look, back: boolean): HTMLCanvasElement {
     if (next) d.set(next, n);
     d[n + 3] = 255;
   }
-  own.pen.putImageData(own.data, 0, 0);
-  return own.canvas;
+  return painted(own);
 }
 
 /** O corpo naquele quadro da caminhada, vestido. */
 function figure(look: Look, woman: boolean, back: boolean, frame: number): HTMLCanvasElement {
   const row = back ? 2 : 0;
-  const own = sheetOf(walk, frame * FRAME_W, row * FRAME_H, FRAME_W, FRAME_H), d = own.data.data;
-  const mask = sheetOf(walk, frame * FRAME_W, (row + 1) * FRAME_H, FRAME_W, FRAME_H).data.data;
+  const own = copyOf(cropOf(walk, frame * FRAME_W, row * FRAME_H, FRAME_W, FRAME_H)), d = own.data;
+  const mask = cropOf(walk, frame * FRAME_W, (row + 1) * FRAME_H, FRAME_W, FRAME_H).data;
   const tunic = rgb(look.tunic), pants = woman ? tint(tunic, 0.78) : rgb(look.pants);
   const apron = look.apron ? rgb(look.apron) : null;
   for (let n = 0; n < d.length; n += 4) {
@@ -108,8 +126,7 @@ function figure(look: Look, woman: boolean, back: boolean, frame: number): HTMLC
     const color = kind === 4 ? apron ?? (low ? pants : tunic) : kind === 1 ? tunic : kind === 2 ? pants : BOOTS;
     d.set(tint(color, mask[n + 1]! / 160), n);
   }
-  own.pen.putImageData(own.data, 0, 0);
-  return own.canvas;
+  return painted(own);
 }
 const BOOTS = rgb("#6a3c24");
 
@@ -117,19 +134,19 @@ const BOOTS = rgb("#6a3c24");
 export function drawPerson(id: string, look: Look, stance: Stance): HTMLCanvasElement {
   const body = bodyOf(id, look), woman = WOMEN.has(id) || body === "moca" || body === "mulher";
   const canvas = Object.assign(document.createElement("canvas"), { width: WIDTH, height: HEIGHT });
-  const ctx = canvas.getContext("2d")!;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!, dress = `${body}${JSON.stringify(look)}${stance.back}`;
   // As folhas olham para a esquerda; do outro lado, tudo é espelhado junto.
   if (!stance.left) {
     ctx.translate(WIDTH, 0);
     ctx.scale(-1, 1);
   }
-  ctx.drawImage(figure(look, woman, stance.back, stance.frame), 0, TOP);
+  ctx.drawImage(part(`${dress}${woman}${stance.frame}`, () => figure(look, woman, stance.back, stance.frame)), 0, TOP);
   const [x, chin] = people.at[stance.back ? "NO" : "SO"][stance.frame] as [number, number];
   if (look.scarf && !stance.back) {
     ctx.fillStyle = look.scarf;
     ctx.fillRect(x - 5, TOP + chin, 11, 3);
   }
-  const top = head(body, look, stance.back), flip = !LEFT.has(body);
+  const top = part(dress, () => head(body, look, stance.back)), flip = !LEFT.has(body);
   ctx.save();
   ctx.translate(x, TOP + chin - top.height + 1);
   if (flip) ctx.scale(-1, 1);
@@ -154,7 +171,12 @@ blank.needsUpdate = true;
 let loaded = false;
 void Promise.all([ready, walk.decode()]).then(() => (loaded = true));
 
+/** Tempo de desenho gasto no quadro atual: figuras novas entram aos poucos, sem travar o jogo. */
+const budget = { at: -1, spent: 0 };
+const LIMIT = 2;
+
 export function person(id: string): CharacterArt {
+  let last: THREE.Texture | null = null;
   const made = new Map<string, THREE.CanvasTexture>();
   const textureOf = (stance: Stance): THREE.Texture => {
     if (!loaded) return blank;
@@ -162,11 +184,16 @@ export function person(id: string): CharacterArt {
     const key = JSON.stringify([stance, look]);
     let texture = made.get(key);
     if (!texture) {
+      const now = performance.now();
+      if (now - budget.at > 12) Object.assign(budget, { at: now, spent: 0 });
+      // Sem tempo neste quadro, a pessoa mantém a pose por mais um instante.
+      if (last && budget.spent > LIMIT) return last;
       texture = new THREE.CanvasTexture(drawPerson(id, look, stance));
       texture.colorSpace = THREE.SRGBColorSpace;
       made.set(key, texture);
+      budget.spent += performance.now() - now;
     }
-    return texture;
+    return (last = texture);
   };
   const make = (material: THREE.SpriteMaterialParameters, order: number) => {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: blank, ...material }));

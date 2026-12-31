@@ -3,8 +3,10 @@
  * implemente AssetSet e troque a linha que o cria em main.ts.
  */
 import type * as THREE from "three";
+import type { Interior } from "../content/interiores";
 import type { PlaceMap } from "../content/lugares";
 import type { Ground, Village } from "../content/vila";
+import type { Point } from "../sim/grid";
 
 export interface Pose {
   /** Direção do olhar em relação à tela; cada arte escolhe quantas direções usa. */
@@ -52,6 +54,8 @@ export interface PlotLook { x: number; z: number; look: "restolho" | "lavrada" |
 export interface Environment {
   /** Inclinação da câmera para a qual foi desenhado; sem ela vale a comum. */
   pitch?: number;
+  /** Sala: a câmera fica no meio dela quando cabe na tela (`reach` é metade da largura vista). */
+  middle?: Point & { reach: number };
   /** Terreno, água, construções, objetos e vegetação. */
   object: THREE.Object3D;
   /** Animações puramente visuais. As sombras são calculadas só na abertura. */
@@ -76,6 +80,12 @@ export interface Environment {
   live?(shops: ShopLook[], lots: Lot[], worldSeconds: number): void;
   /** Altura em que se apoiam pés e marcadores, por exemplo sobre a ponte. */
   heightAt(x: number, z: number): number;
+}
+
+/** Uma sala em que se entra. */
+export interface InteriorArt extends Environment {
+  /** Quartos ocupados (pelo número da porta) e onde há pratos servidos. */
+  sync(rooms: number[], plates: Point[], cooking: boolean, night: boolean): void;
 }
 
 export interface SiteLook {
@@ -120,6 +130,7 @@ export interface AssetSet {
   character(id: string): CharacterArt;
   /** Um lugar distante, montado na hora da visita. */
   place(map: PlaceMap): Environment;
+  interior?(plan: Interior): InteriorArt;
   selectionRing(): THREE.Object3D;
   selectionMarker(): THREE.Object3D;
   destination(): THREE.Object3D;

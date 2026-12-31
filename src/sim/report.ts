@@ -6,7 +6,7 @@ import { TICKS_PER_SECOND, timeOfDay } from "./clock";
 import { HERO_ACCOUNT, tradesOf } from "./economy";
 import { INVESTMENT, isOperating, RETURNED, totalsOf } from "./finance";
 import {
-  available, blueprintOf, canDo, canStart, committed, destinationName, funds, haulCost, hasMaterials, fishScarce, huntRests, idleWorkers, incoming, isActive, lakeRests, outOfSeason, isWorn, keepersOf, payerOf, priceOf, recipesOf, repairOf,
+  available, blueprintOf, canDo, canStart, committed, destinationName, funds, haulCost, hasMaterials, fishScarce, huntRests, idleWorkers, incoming, isActive, lakeRests, outOfSeason, treeKey, woodlot, woodRests, isWorn, keepersOf, payerOf, priceOf, recipesOf, repairOf,
   reserved, workingCapital, plentiful, type Amounts, type Economy, type EconomyContext, type EconomyData, type End, type Recipe, type Site,
 } from "./economy";
 import { isStall, isTrading, lodgers } from "./travelers";
@@ -88,6 +88,7 @@ function recipeStatus(data: EconomyData, state: Economy, world: World, end: End,
   )?.[0];
   if (full) return { text: `Parado: estoque de ${data.items[full]!.plural} cheio` };
   if (outOfSeason(data, state, recipe)) return { text: `Parado: só se colhe em ${recipe.seasons!.join(" e ").toLowerCase()}` };
+  if (woodRests(data, state, data.places.find((p) => p.id === end.id)!, recipe)) return { text: recipe.at === "muda" ? "Nenhum toco por plantar" : "Parado: o bosque de corte está crescendo" };
   if (huntRests(data, state, recipe)) return { text: "Parado: é defeso, ou a caça está rara" };
   if (lakeRests(data, state, recipe)) return { text: "Parado: pouco peixe, o lago precisa descansar" };
   if (recipe.plot && plotFor(state, end.id, recipe) < 0) return { text: { maduro: "Nada no ponto ainda", lavrado: "Nenhum canteiro lavrado", restolho: "Nenhum canteiro por arar", semeado: "Parado" }[recipe.plot.from] };
@@ -235,6 +236,11 @@ export function placeReport(data: EconomyData, state: Economy, world: World, id:
   if (data.fish && recipes.some((r) => r.at === "agua")) {
     const n = state.fish ?? 0;
     rows.push(["Peixe no lago", `${n * 4 >= data.fish.full * 3 ? "muito" : fishScarce(data, state) ? "pouco: demora mais a morder" : "bastante"} (${n} de ${data.fish.full})`]);
+  }
+  if (recipes.some((r) => r.at === "arvore")) {
+    const wood = woodlot(data, state, data.places.find((p) => p.id === id)!), trees = wood.map((w) => state.felled?.[treeKey(w)]);
+    const up = trees.filter((t) => t?.day === undefined).length, young = trees.filter((t) => t?.planted !== undefined).length, stumps = trees.length - up - young;
+    rows.push(["Bosque de corte", `${up} de ${trees.length} árvores em pé${young ? ` · ${young} crescendo` : ""}${stumps ? ` · ${stumps} por plantar` : ""}`]);
   }
   if (id in state.wear) {
     const { every } = data.maintenance;

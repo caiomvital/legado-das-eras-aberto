@@ -178,7 +178,8 @@ export class Jogador {
     if (!(await this.page.$('.ficha:not([hidden]) .mais[aria-expanded="false"]:not([hidden])'))) return;
     if (await this.page.evaluate(() => document.querySelector(".ficha").getClientRects().length === 0)) return;
     await this.apertar(".ficha .mais");
-    await this.quadros(1, 0);
+    // O jogo ignora quadros a menos de 10 ms um do outro.
+    await this.quadros(1, 10);
   }
 
   /** Um botão da ficha, esteja ou não atrás de "Ver mais". */
@@ -374,7 +375,8 @@ export class Jogador {
   }
 
   async foto(nome) {
-    await this.quadros(1, 0);
+    // O jogo ignora quadros a menos de 10 ms um do outro.
+    await this.quadros(1, 10);
     mkdirSync(SAIDA, { recursive: true });
     await this.page.screenshot({ path: join(SAIDA, `${this.nome}-${nome}.png`) });
   }

@@ -5,6 +5,7 @@
 import { tillPlot } from "./crops";
 import { TICKS_PER_DAY, TICKS_PER_SECOND, timeOfDay } from "./clock";
 import {
+  tendWood,
   canStart, HERO_ACCOUNT, isActive, priceOf, recipesOf, sellersNear,
   type Economy, type EconomyContext, type Recipe, takeFish,
 } from "./economy";
@@ -163,6 +164,7 @@ function tickWork(rules: PersonRules, ctx: EconomyContext, state: Economy, world
     record(item, -n, `consumo: ${recipe.name}`);
   }
   takeFish(state, recipe);
+  tendWood(ctx, state, place.id, recipe, timeOfDay(world.tick).day);
   if (recipe.plot) tillPlot(state, place.id, recipe);
   for (const [item, n] of Object.entries(recipe.outputs)) {
     stock[item] = (stock[item] ?? 0) + n;

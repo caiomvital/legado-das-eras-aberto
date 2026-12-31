@@ -32,7 +32,7 @@ function setup(initial?: Stocks, tweak?: (data: EconomyData) => void) {
     return !until;
   };
   const order = () =>
-    orderBuilding(context, economy, village.ground, game.world, game.hero, BLUEPRINTS[0]!, 36, 56);
+    orderBuilding(context, economy, village.ground, game.world, game.hero, BLUEPRINTS[0]!, 72, 80);
   const coins = (account: string) => balanceOf(economy.money, account);
   const rows = (place: string) => Object.fromEntries(placeReport(data, economy, game.world, place).rows);
   return { village, data, context, game, economy, run, order, coins, rows };
@@ -138,7 +138,10 @@ describe("contas das receitas", () => {
     // Na roça, arar e semear se pagam na colheita: conta-se o ciclo inteiro.
     const cycle = data.recipes.filter((r) => r.plot);
     const whole = { ...cycle.find((r) => Object.keys(r.outputs).length)!, name: "ciclo da roça", wage: cycle.reduce((n, r) => n + (r.wage ?? 0), 0) };
-    for (const recipe of [...data.recipes.filter((r) => !r.plot), whole]) {
+    // Cada corte carrega o plantio que o segue, ainda que uma árvore dê mais de um corte.
+    const felling = data.recipes.find((r) => r.at === "arvore")!, planting = data.recipes.find((r) => r.at === "muda")!;
+    const grove = { ...felling, wage: (felling.wage ?? 0) + (planting.wage ?? 0) };
+    for (const recipe of [...data.recipes.filter((r) => !r.plot && r !== felling && r !== planting), whole, grove]) {
       // O desgaste é da ferramenta comprada e trazida, dividida pelos usos.
       const wears = data.places.some((p) => p.type === recipe.placeType && data.maintenance.places.includes(p.id));
       const wear = wears ? (data.items[data.maintenance.item]!.price! + data.money.carrierWage) / data.maintenance.every : 0;

@@ -151,7 +151,7 @@ export function finishLand(ctx: EconomyContext, state: Economy, site: Site, day:
   state.sites = state.sites.filter((s) => s !== site);
   if (site.blueprint === land.plant) {
     // Mudas crescem no mesmo prazo em que uma árvore cortada volta.
-    for (const g of land.groves[open.id]!) (state.felled ??= {})[treeKey(g)] = { cuts: ctx.data.wood.cuts, day };
+    for (const g of land.groves[open.id]!) (state.felled ??= {})[treeKey(g)] = { cuts: ctx.data.wood.cuts, day, planted: day };
     open.phase = "pronto";
   } else open.phase = open.use === "bosque" ? "plantar" : "pronto";
   if (open.phase === "pronto" && open.use === "roca") openFarm(ctx, state, open, day);

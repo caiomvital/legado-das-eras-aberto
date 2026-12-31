@@ -352,14 +352,14 @@ export function villageLife(village: Village) {
   const object = new THREE.Group();
   if (!village.buildings.length) return { object, update: () => {} };
   // Os enfeites são desenhados a partir do canto do núcleo.
-  object.position.set(TOWN_AT, 0, TOWN_AT);
+  object.position.set(TOWN_AT.x, 0, TOWN_AT.z);
   const decor = homely();
   const birds = hens();
   object.add(birds.object, ...decor.map((d) => d.object));
   return {
     object,
     update(all: Lot[], seconds: number) {
-      const lots = all.map((lot) => ({ ...lot, x: lot.x - TOWN_AT, z: lot.z - TOWN_AT }));
+      const lots = all.map((lot) => ({ ...lot, x: lot.x - TOWN_AT.x, z: lot.z - TOWN_AT.z }));
       for (const d of decor) d.object.visible = !lots.some((lot) => overlaps(d.area, lot));
       birds.object.visible = !lots.some((lot) => overlaps({ x: 8, z: 25, w: 2, d: 3 }, lot));
       birds.update(seconds);

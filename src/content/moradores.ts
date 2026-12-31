@@ -1,8 +1,9 @@
 import type { Grid, Point } from "../sim/grid";
 import { isWalkable } from "../sim/grid";
 import { reachableCells } from "../sim/path";
-import type { Routine, Task } from "../sim/world";
-import { FISHING, QUARRY, town, type Village } from "./vila";
+import { VILLAGER_SPEED, type Routine, type Task } from "../sim/world";
+import { TICKS_PER_SECOND } from "../sim/clock";
+import { doorCell, FISHING, homeOf, QUARRY, town, type Village } from "./vila";
 
 export interface Person {
   id: string;
@@ -59,12 +60,20 @@ const task = (spot: Point, seconds: number, going: string, doing: string, extra:
   spot, seconds, going, doing, ...extra,
 });
 const lunch = (spot: Point) => task(spot, 0, "Indo almoçar na praça", "Almoçando na praça");
-const home = (spot: Point, place: string) => task(spot, 0, `Indo para ${place}`, `Descansando em frente ${place === "casa" ? "de casa" : "à " + place.replace("a ", "")}`);
+/** Mesa da estalagem ou do restaurante: leva-se a própria comida ou o que se comprou. */
+const table = (spot: Point, place: "estalagem" | "restaurante") =>
+  task(spot, 0, `Indo almoçar ${place === "estalagem" ? "na" : "no"} ${place}`, `Almoçando ${place === "estalagem" ? "na" : "no"} ${place}`, { indoors: { place, as: "mesa" } });
+const home = (spot: Point) => task(spot, 0, "Indo para casa", "Descansando em frente de casa");
+/** A casa de cada um, no bairro de moradia. */
+const house = (id: string) => home(doorCell(homeOf(id)));
+
+/** Quanto o caminho real passa da linha reta. */
+const DETOUR = 1.2;
 
 export function createRoutines(village: Village): Routine[] {
   const first = besideTree(village, at(3, 18));
   const second = besideTree(village, at(3, 29));
-  return [
+  const routines: Routine[] = [
     {
       id: "bento",
       work: [
@@ -74,7 +83,7 @@ export function createRoutines(village: Village): Routine[] {
         task(at(2.5, 23.5), 6, "Indo ao pátio de lenha", "Conferindo as toras", { look: at(1.5, 23.5) }),
       ],
       lunch: lunch(at(12.5, 18.5)),
-      home: home(at(14.5, 25.5), "casa"),
+      home: home(at(14.5, 25.5)),
     },
     {
       id: "dora",
@@ -85,35 +94,35 @@ export function createRoutines(village: Village): Routine[] {
         task(at(20.5, 11.5), 5, "Indo ver pedidos na padaria", "Conversando na padaria", { look: at(19.5, 9.5) }),
       ],
       lunch: lunch(at(13.5, 19.5)),
-      home: home(at(14.5, 26.5), "casa"),
+      home: home(at(14.5, 26.5)),
     },
     {
       id: "rosa",
       work: [
-        task(at(17.5, 11.5), 25, "Voltando ao forno", "Assando pães", { look: at(17.5, 9.5) }),
+        task(at(17.5, 11.5), 25, "Voltando ao forno", "Assando pães", { look: at(17.5, 9.5), indoors: { place: "padaria", as: "cozinha" } }),
         task(at(13.5, 14.5), 6, "Indo buscar água no poço", "Tirando água do poço", { look: at(14, 13) }),
       ],
       lunch: lunch(at(16.5, 14.5)),
-      home: home(at(18.5, 11.5), "a padaria"),
+      home: house("rosa"),
     },
     {
       id: "tome",
       work: [
-        task(at(5.5, 14.5), 22, "Indo para a forja", "Forjando ferramentas", { look: at(5.5, 13.5) }),
-        task(at(7.5, 11.5), 10, "Indo arrumar as ferramentas", "Arrumando as ferramentas", { look: at(6.5, 11.5) }),
+        task(at(5.5, 14.5), 22, "Indo para a forja", "Forjando ferramentas", { look: at(5.5, 13.5), indoors: { place: "ferraria", as: "cozinha" } }),
+        task(at(7.5, 11.5), 10, "Indo arrumar as ferramentas", "Arrumando as ferramentas", { look: at(6.5, 11.5), indoors: { place: "ferraria", as: "atende" } }),
       ],
       lunch: lunch(at(12.5, 14.5)),
-      home: home(at(7.5, 13.5), "a ferraria"),
+      home: house("tome"),
     },
     {
       id: "lia",
       work: [
-        task(at(9.5, 9.5), 14, "Indo varrer a entrada", "Varrendo a entrada", { look: at(9.5, 8.5) }),
+        task(at(9.5, 9.5), 14, "Indo para o balcão", "Atendendo no balcão", { look: at(9.5, 8.5), indoors: { place: "estalagem", as: "atende" } }),
         task(at(12.5, 13.5), 6, "Indo buscar água no poço", "Tirando água do poço", { look: at(14, 13) }),
         task(at(7.5, 9.5), 12, "Indo cuidar da fachada", "Cuidando das floreiras", { look: at(7.5, 8.5) }),
       ],
-      lunch: lunch(at(15.5, 19.5)),
-      home: home(at(10.5, 10.5), "a estalagem"),
+      lunch: table(at(9.5, 10.5), "estalagem"),
+      home: house("lia"),
     },
     {
       id: "nilo",
@@ -121,8 +130,8 @@ export function createRoutines(village: Village): Routine[] {
         task(at(11.5, 18.5), 30, "Voltando à banca", "Vendendo frutas", { look: at(14.5, 18.5) }),
         task(at(9.5, 19.5), 8, "Indo arrumar o estoque", "Separando as frutas", { look: at(9.5, 18.5) }),
       ],
-      lunch: lunch(at(16.5, 17.5)),
-      home: home(at(11.5, 10.5), "a estalagem"),
+      lunch: table(at(10.5, 9.5), "estalagem"),
+      home: house("nilo"),
     },
     {
       id: "zeca",
@@ -131,16 +140,16 @@ export function createRoutines(village: Village): Routine[] {
         task(FISHING[1]!.spot, 10, "Indo olhar o lago", "Olhando a água", { look: FISHING[1]!.tree }),
       ],
       lunch: task(at(16.5, 48.5), 0, "Indo almoçar à beira do lago", "Almoçando à beira do lago"),
-      home: task(at(19.5, 47.5), 0, "Indo para a cabana", "Descansando em frente à cabana"),
+      home: house("zeca"),
     },
     {
       id: "olivia",
       work: [
-        task(at(17.5, 5.5), 14, "Indo arrumar as mesas", "Arrumando as mesas", { look: at(17.5, 4.5) }),
+        task(at(17.5, 5.5), 14, "Indo arrumar as mesas", "Arrumando as mesas", { look: at(17.5, 4.5), indoors: { place: "restaurante", as: "atende" } }),
         task(at(15.5, 11.5), 8, "Indo escolher temperos", "Escolhendo temperos", { look: at(15.5, 12.5) }),
       ],
-      lunch: lunch(at(14.5, 15.5)),
-      home: task(at(19.5, 5.5), 0, "Indo para o restaurante", "Descansando em frente ao restaurante"),
+      lunch: table(at(16.5, 5.5), "restaurante"),
+      home: house("olivia"),
     },
     {
       id: "marta",
@@ -148,8 +157,8 @@ export function createRoutines(village: Village): Routine[] {
         task(at(18.5, 31.5), 16, "Indo à bancada", "Lixando uma mesa", { look: at(18.5, 30.5) }),
         task(at(22.5, 26.5), 8, "Indo escolher madeira", "Escolhendo tábuas", { look: at(21.5, 25.5) }),
       ],
-      lunch: lunch(at(15.5, 17.5)),
-      home: task(at(20.5, 31.5), 0, "Indo para a marcenaria", "Descansando em frente à marcenaria"),
+      lunch: table(at(18.5, 5.5), "restaurante"),
+      home: house("marta"),
     },
     {
       id: "ivo",
@@ -157,8 +166,8 @@ export function createRoutines(village: Village): Routine[] {
         task(at(14.5, 36.5), 16, "Indo ver os porcos", "Contando os porcos", { look: at(11.5, 36) }),
         task(at(13.5, 33.5), 10, "Indo buscar água", "Enchendo o cocho", { look: at(12.5, 34.5) }),
       ],
-      lunch: lunch(at(12.5, 17.5)),
-      home: task(at(14.5, 38.5), 0, "Indo para o chiqueiro", "Descansando junto ao chiqueiro"),
+      lunch: table(at(7.5, 10.5), "estalagem"),
+      home: house("ivo"),
     },
     {
       id: "gilda",
@@ -167,7 +176,7 @@ export function createRoutines(village: Village): Routine[] {
         task(at(14.5, 34.5), 8, "Indo escolher um porco", "Escolhendo um porco", { look: at(12.5, 35.5) }),
       ],
       lunch: lunch(at(13.5, 16.5)),
-      home: task(at(20.5, 36.5), 0, "Indo para o açougue", "Descansando em frente ao açougue"),
+      home: house("gilda"),
     },
     {
       id: "selma",
@@ -175,8 +184,8 @@ export function createRoutines(village: Village): Routine[] {
         task(at(18.5, 40.5), 16, "Indo aos tanques", "Raspando as peles", { look: at(18.5, 39.5) }),
         task(at(22.5, 39.5), 10, "Indo à beira do rio", "Lavando as peles", { look: at(24, 39.5) }),
       ],
-      lunch: lunch(at(16.5, 16.5)),
-      home: task(at(20.5, 40.5), 0, "Indo para o curtume", "Descansando em frente ao curtume"),
+      lunch: table(at(8.5, 10.5), "estalagem"),
+      home: house("selma"),
     },
     {
       id: "lauro",
@@ -185,7 +194,7 @@ export function createRoutines(village: Village): Routine[] {
         task({ x: QUARRY.x + 1.5, z: QUARRY.z + 4.5 }, 8, "Indo ver o morro", "Afiando a picareta", { look: { x: QUARRY.x - 1, z: QUARRY.z + 4 } }),
       ],
       lunch: task({ x: QUARRY.x + 4.5, z: QUARRY.z + 4.5 }, 0, "Indo almoçar ao pé do morro", "Almoçando ao pé do morro"),
-      home: task(at(32.5, 8.5), 0, "Indo para a fundição", "Descansando perto da fundição"),
+      home: house("lauro"),
     },
     {
       id: "otilia",
@@ -193,8 +202,8 @@ export function createRoutines(village: Village): Routine[] {
         task(at(30.5, 8.5), 16, "Indo ao forno", "Alimentando o forno", { look: at(30.5, 7.5) }),
         task(at(28.5, 9.5), 8, "Indo conferir as barras", "Conferindo as barras", { look: at(29.5, 8.5) }),
       ],
-      lunch: lunch(at(17.5, 16.5)),
-      home: task(at(31.5, 8.5), 0, "Indo para a fundição", "Descansando em frente à fundição"),
+      lunch: table(at(19.5, 5.5), "restaurante"),
+      home: house("otilia"),
     },
     {
       id: "braulio",
@@ -203,7 +212,7 @@ export function createRoutines(village: Village): Routine[] {
         task(at(30.5, 20.5), 8, "Indo à adega", "Provando o vinho", { look: at(30.5, 19.5) }),
       ],
       lunch: lunch(at(16.5, 15.5)),
-      home: task(at(31.5, 20.5), 0, "Indo para a adega", "Descansando em frente à adega"),
+      home: house("braulio"),
     },
     {
       id: "dirce",
@@ -211,8 +220,14 @@ export function createRoutines(village: Village): Routine[] {
         task(at(30.5, 14.5), 16, "Indo ao estábulo", "Escovando um cavalo", { look: at(30.5, 13.5) }),
         task(at(33.5, 13.5), 10, "Indo ao pasto", "Olhando os cavalos", { look: at(35, 13) }),
       ],
-      lunch: lunch(at(17.5, 14.5)),
-      home: task(at(31.5, 14.5), 0, "Indo para o estábulo", "Descansando em frente ao estábulo"),
+      lunch: table(at(20.5, 5.5), "restaurante"),
+      home: house("dirce"),
     },
   ];
+  // A caminhada do bairro ao trabalho sai do descanso, não do expediente.
+  for (const r of routines) {
+    const { x, z } = r.work[0]!.spot, far = Math.hypot(x - r.home.spot.x, z - r.home.spot.z);
+    if (far > 8) r.early = Math.round((far * DETOUR * TICKS_PER_SECOND) / VILLAGER_SPEED);
+  }
+  return routines;
 }

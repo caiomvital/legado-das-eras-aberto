@@ -146,10 +146,10 @@ describe("famílias do Vau", () => {
     s.found();
     const [a, b] = FAMILIES;
     for (const [n, p] of [a!, b!].entries()) {
-      s.state.sites.push({ id: `casa-${n}`, blueprint: "casinha", x: 140 + n * 4, z: 40, delivered: {}, progress: 0, state: "pronta", payer: "heroi", resident: p.id });
+      s.state.sites.push({ id: `casa-${n}`, blueprint: "casinha", x: 188 + n * 4, z: 40, delivered: {}, progress: 0, state: "pronta", payer: "heroi", resident: p.id });
       const v = s.game.world.villagers.find((o) => o.id === p.id)!;
       delete v.away;
-      v.home = { x: 140.5 + n * 4, z: 42.5 };
+      v.home = { x: 188.5 + n * 4, z: 42.5 };
       emit(s.state.money, 1, p.id, 30, "teste");
     }
     return { s, a: a!.id, b: b!.id };

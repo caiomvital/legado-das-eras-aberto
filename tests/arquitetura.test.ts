@@ -36,7 +36,7 @@ describe("fronteira entre simulação e gráficos", () => {
 
   it("os gráficos provisórios cobrem todos os IDs do conteúdo", () => {
     for (const id of [HERO_ID, ...PEOPLE.map((p) => p.id)]) expect(LOOKS[id], id).toBeDefined();
-    for (const b of createVillage().buildings) expect(BUILDING_STYLES[b.id], b.id).toBeDefined();
+    for (const b of createVillage().buildings) expect(BUILDING_STYLES[b.art], b.id).toBeDefined();
   });
 });
 

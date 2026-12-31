@@ -14,7 +14,7 @@ const grid = worldGrid(createVillage().grid, createValley().grid, createArchive(
 const years = (hunt: Hunt, n: number, each?: (day: number) => void) => {
   for (let day = 2; day < 2 + 28 * n; day++) { huntDay(rules, hunt, day, seasonOf(day)); each?.(day); }
 };
-const far = { x: 100.5, z: 0.5 };
+const far = { x: 148.5, z: 0.5 };
 
 describe("caça do Vau", () => {
   it("sem caçador, a mata se mantém cheia e nunca passa do limite", () => {

@@ -40,6 +40,8 @@ describe("pesca", () => {
 
   it("o peixe sai do lago, chega nos braços de alguém e vira ceia na estalagem", () => {
     const s = setup();
+    // Com ovos, a lenha da estalagem costuma ir para a omelete.
+    s.data.recipes = s.data.recipes.filter((r) => r.id !== "omelete");
     let hauled = false, onWay = false;
     s.run(4, () => {
       hauled ||= s.state.jobs.some((j) => j.kind === "transport" && j.item === "peixe" && j.phase === "levar" && s.state.cargo[j.worker]!["peixe"] === 1);

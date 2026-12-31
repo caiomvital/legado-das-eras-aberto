@@ -69,7 +69,7 @@ describe("caminho e contato", () => {
 describe("combate", () => {
   it("o mundo e as entregas param na batalha e voltam depois", () => {
     const s = setup();
-    orderBuilding(s.context, s.game.economy!.state, s.village.ground, s.game.world, s.game.hero, BLUEPRINTS[0]!, 36, 56);
+    orderBuilding(s.context, s.game.economy!.state, s.village.ground, s.game.world, s.game.hero, BLUEPRINTS[0]!, 72, 80);
     const before = s.game.world.tick;
     s.meetWolf();
     expect(s.game.world.tick).toBeGreaterThan(before);

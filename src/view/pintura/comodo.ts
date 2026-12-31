@@ -16,7 +16,7 @@ const canvas = (w: number, h: number, paint: (ctx: CanvasRenderingContext2D) => 
   return t;
 };
 let skins: { planks: THREE.Texture; plaster: THREE.Texture } | null = null;
-const skin = () => (skins ??= {
+export const skin = () => (skins ??= {
   planks: canvas(32, 32, (c) => {
     for (let n = 0; n < 4; n++) {
       c.fillStyle = ["#b87c46", "#c48a50", "#ad7340", "#be834a"][n]!;
@@ -45,8 +45,8 @@ const skin = () => (skins ??= {
   }),
 });
 
-type Item = (group: THREE.Group, x: number, z: number) => void;
-const box = (group: THREE.Group, x: number, y: number, z: number, w: number, h: number, d: number, color: number) => {
+export type Item = (group: THREE.Group, x: number, z: number) => void;
+export const box = (group: THREE.Group, x: number, y: number, z: number, w: number, h: number, d: number, color: number) => {
   // Três tons, como se o sol viesse de cima.
   const c = new THREE.Color(color), shade = (k: number) => new THREE.MeshBasicMaterial({ color: c.clone().multiplyScalar(k) });
   const side = shade(0.82), front = shade(0.68), top = shade(1.08);
@@ -66,13 +66,13 @@ const piece = (name: string, scale = 1, foot = 6): Item => (group, x, z) => {
   g.setIndex([0, 2, 1, 1, 2, 3]);
   group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: atlas, alphaTest: 0.5, side: THREE.DoubleSide })));
 };
-const oven: Item = (g, x, z) => {
+export const oven: Item = (g, x, z) => {
   box(g, x, 0, z, 1, 0.8, 0.8, 0x9a8a84);
   box(g, x, 0.8, z, 0.7, 0.45, 0.55, 0x85766f);
   box(g, x, 0.15, z + 0.4, 0.5, 0.4, 0.04, 0x2a1620);
   box(g, x, 0.17, z + 0.42, 0.36, 0.2, 0.04, 0xffb03a);
 };
-const table = (top: number, ware?: number): Item => (g, x, z) => {
+export const table = (top: number, ware?: number): Item => (g, x, z) => {
   for (const [a, b] of [[-0.4, -0.2], [0.4, -0.2], [-0.4, 0.2], [0.4, 0.2]]) box(g, x + a!, 0, z + b!, 0.08, 0.4, 0.08, 0x7a4a24);
   box(g, x, 0.4, z, 1, 0.08, 0.6, top);
   if (ware) for (const k of [-0.28, 0, 0.28]) box(g, x + k, 0.48, z, 0.18, 0.12, 0.18, ware);
@@ -82,17 +82,17 @@ const bed = (cloth: number): Item => (g, x, z) => {
   box(g, x, 0.25, z + 0.12, 0.64, 0.12, 0.88, cloth);
   box(g, x, 0.25, z - 0.42, 0.5, 0.14, 0.22, 0xf6efe0);
 };
-const shelf = (ware: number): Item => (g, x, z) => {
+export const shelf = (ware: number): Item => (g, x, z) => {
   for (const y of [0.35, 0.8]) {
     box(g, x, y, z, 1, 0.06, 0.28, 0x8a5228);
     for (const k of [-0.32, 0, 0.32]) box(g, x + k, y + 0.06, z, 0.2, 0.2, 0.18, ware);
   }
 };
-const anvil: Item = (g, x, z) => {
+export const anvil: Item = (g, x, z) => {
   box(g, x, 0, z, 0.4, 0.3, 0.4, 0x7a4a24);
   box(g, x, 0.3, z, 0.6, 0.18, 0.26, 0x5a5f70);
 };
-const rack = (ware: number): Item => (g, x, z) => {
+export const rack = (ware: number): Item => (g, x, z) => {
   box(g, x, 1.05, z, 1.1, 0.06, 0.06, 0x7a4a24);
   for (const k of [-0.36, 0, 0.36]) box(g, x + k, 0.6, z, 0.2, 0.45, 0.06, ware);
 };
@@ -100,7 +100,8 @@ const vat = (inside: number): Item => (g, x, z) => {
   box(g, x, 0, z, 0.7, 0.5, 0.7, 0x8a5228);
   box(g, x, 0.44, z, 0.56, 0.08, 0.56, inside);
 };
-const barrel = piece("barril", 0.8), logs = piece("tora", 0.8);
+export const barrel = piece("barril", 0.8);
+export const logs = piece("tora", 0.8);
 
 /** Do fundo para a frente: dois ou três móveis de cada ofício. */
 const ROOMS: Record<string, Item[]> = {

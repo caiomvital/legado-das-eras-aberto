@@ -106,13 +106,19 @@ describe("rota bloqueada", () => {
   const routine = routines[0]!;
   const goal = routine.work[0]!.spot;
   const arrived = (p: Point) => Math.hypot(p.x - goal.x, p.z - goal.z) < 0.01;
+  /** A partida começa com todos já no serviço; aqui, ele ainda está saindo de casa. */
+  const leaving = (): World => {
+    const world = createWorld(routines, 1), { x, z } = routine.home.spot;
+    Object.assign(bento(world), { x, z, prevX: x, prevZ: z });
+    return world;
+  };
   const run = (grid: Grid, world: World, ticks: number) => {
     for (let n = 0; n < ticks && !(bento(world).activity === "trabalhando"); n++) tickWorld(grid, world, routines);
   };
 
   it("contorna um obstáculo que surge no caminho", () => {
     const grid = copyGrid();
-    const world = createWorld(routines, 1);
+    const world = leaving();
     run(grid, world, 20);
     const next = bento(world).path[0]!;
     const mid = { x: (bento(world).x + next.x) / 2, z: (bento(world).z + next.z) / 2 };
@@ -127,7 +133,7 @@ describe("rota bloqueada", () => {
   it("espera sem teletransporte e retoma quando libera", () => {
     const grid = copyGrid();
     setBlocked(grid, Math.floor(goal.x), Math.floor(goal.z), true);
-    const world = createWorld(routines, 1);
+    const world = leaving();
     run(grid, world, 100);
     expect(bento(world).activity).toBe("esperando");
     expect(taskText(routine, bento(world))).toContain("caminho bloqueado");

@@ -56,7 +56,7 @@ export interface Recipe {
   withProfession?: string;
   withoutProfession?: string;
   /** "arvore" e "agua": trabalha fora e traz o produto nos braços. */
-  at: "local" | "arvore" | "agua" | "canteiro" | "mata";
+  at: "local" | "arvore" | "muda" | "agua" | "canteiro" | "mata";
   /** Só vale se alguém deste lado da estrada tem a profissão como a sua. */
   living?: 0 | 1;
   /** Deixa de valer quando abre uma oficina deste tipo. */
@@ -176,7 +176,8 @@ export interface PlaceDef {
 }
 export interface Worksite { spot: Point; tree: Point }
 /** A mata: cada árvore rende algumas toras, cai e volta a crescer. */
-export interface WoodRules { cuts: number; regrowDays: number }
+/** `split`: a partir desta coluna, o ponto de corte é do pátio do Vau. */
+export interface WoodRules { cuts: number; regrowDays: number; split: number }
 /** O lago: os peixes se multiplicam toda noite, mais depressa quando não são poucos nem muitos. */
 export interface FishRules {
   /** Quantos cabem no lago; é também com quantos se começa. */
@@ -307,7 +308,8 @@ export interface Economy {
   notes?: string[];
   techniques?: Record<string, import("./techniques").Learned>;
   /** Árvores já golpeadas; com `day`, a árvore caiu naquele dia. */
-  felled?: Record<string, { cuts: number; day?: number }>;
+  /** `day`: quando caiu. `planted`: quando a muda foi posta no lugar; sem ela, fica o toco. */
+  felled?: Record<string, { cuts: number; day?: number; planted?: number }>;
   /** Cotas de material diferentes do máximo, por "estabelecimento/material". */
   quotas?: Record<string, number>;
   /** Quarteirões do povoado, na ordem em que foram abertos. */
@@ -581,7 +583,7 @@ function taskFor(ctx: EconomyContext, state: Economy, job: Job): Task {
   if (recipe.at === "local") return errand(place.access, `Indo trabalhar: ${place.name}`, recipe.name, { x: place.x + place.w / 2, z: place.z + place.d / 2 });
   const spot = spotFor(ctx, state, place, recipe);
   if (recipe.at === "canteiro") return errand(spot.spot, `Indo à roça: ${recipe.name.toLowerCase()}`, recipe.name, spot.tree);
-  return errand(spot.spot, recipe.at === "agua" ? "Indo pescar no lago" : recipe.at === "mata" ? "Indo caçar na mata" : "Indo cortar lenha na mata", recipe.name, spot.tree);
+  return errand(spot.spot, recipe.at === "agua" ? "Indo pescar no lago" : recipe.at === "mata" ? "Indo caçar na mata" : recipe.at === "muda" ? "Indo plantar no bosque" : "Indo cortar lenha no bosque", recipe.name, spot.tree);
 }
 
 const spotFor = (ctx: EconomyContext, state: Economy, place: PlaceDef, recipe: Recipe): Worksite => {
@@ -595,7 +597,7 @@ const spotFor = (ctx: EconomyContext, state: Economy, place: PlaceDef, recipe: R
     const side = sideOf(ctx.grid, place.access), all = ctx.data.worksites.filter((w) => sideOf(ctx.grid, w.spot) === side);
     return all[(state.harvests * 5) % all.length]!;
   }
-  return recipe.at === "agua" && lake ? lake.spots[state.harvests % lake.spots.length]! : worksiteFor(ctx, state, place);
+  return recipe.at === "agua" && lake ? lake.spots[state.harvests % lake.spots.length]! : worksiteFor(ctx.data, state, place, recipe) ?? woodlot(ctx.data, state, place)[0]!;
 };
 
 const caught = (recipe: Recipe) => Object.values(recipe.outputs).reduce((n, q) => n + q, 0);
@@ -617,21 +619,31 @@ function spawnFish(data: EconomyData, state: Economy): void {
   state.fish = Math.min(full, state.fish + born);
 }
 
-/** O próximo ponto de corte na região do estabelecimento. */
-function worksiteFor(ctx: EconomyContext, state: Economy, place: PlaceDef): Worksite {
-  // O bosque plantado vem primeiro: é para isso que ele existe.
-  const near = [...grovesOf(ctx, state), ...ctx.data.worksites].filter((w) => sideOf(ctx.grid, w.spot) === sideOf(ctx.grid, place.access));
-  const standing = near.find((w) => state.felled?.[treeKey(w)]?.day === undefined);
-  if (standing) return standing;
-  // Sem árvore em pé, aproveita-se a que caiu há mais tempo.
-  return near.reduce((a, b) => (state.felled![treeKey(b)]!.day! < state.felled![treeKey(a)]!.day! ? b : a));
+/** O bosque de corte do pátio. O lenhador não colhe fora dele: derrubar o resto é abrir terreno. */
+export function woodlot(data: EconomyData, state: Economy, place: PlaceDef): Worksite[] {
+  const side = (p: Point) => p.x >= data.wood.split;
+  // O que foi plantado num quarteirão vem primeiro: é para isso que ele existe.
+  return [...grovesOf({ data } as EconomyContext, state), ...data.worksites].filter((w) => side(w.spot) === side(place.access));
 }
+
+/** A próxima árvore a cortar, ou o próximo toco que espera muda. */
+function worksiteFor(data: EconomyData, state: Economy, place: PlaceDef, recipe: Recipe): Worksite | undefined {
+  return woodlot(data, state, place).find((w) => {
+    const tree = state.felled?.[treeKey(w)];
+    return recipe.at === "muda" ? tree?.day !== undefined && tree.planted === undefined : tree?.day === undefined;
+  });
+}
+/** Não há árvore em pé no bosque, ou toco por plantar. */
+export const woodRests = (data: EconomyData, state: Economy, place: PlaceDef, recipe: Recipe) =>
+  (recipe.at === "arvore" || recipe.at === "muda") && !worksiteFor(data, state, place, recipe);
 
 /** Árvores que estão sendo cortadas agora, com o lenhador já ao pé delas. */
 export function choppingNow(ctx: EconomyContext, state: Economy, world: World): Worksite[] {
   return state.jobs.flatMap((j) => {
-    if (j.kind !== "produce" || j.phase !== "trabalhar" || ctx.data.recipes.find((r) => r.id === j.recipe)?.at !== "arvore") return [];
-    const site = worksiteFor(ctx, state, placeDef(ctx.data, j.place));
+    if (j.kind !== "produce" || j.phase !== "trabalhar") return [];
+    const recipe = ctx.data.recipes.find((r) => r.id === j.recipe);
+    const site = recipe?.at === "arvore" ? worksiteFor(ctx.data, state, placeDef(ctx.data, j.place), recipe) : undefined;
+    if (!site) return [];
     const worker = world.villagers.find((v) => v.id === j.worker);
     return worker && !worker.path.length && Math.hypot(worker.x - site.spot.x, worker.z - site.spot.z) < 1 ? [site] : [];
   });
@@ -645,25 +657,33 @@ export function setTrees(grid: Grid, state: Economy, standing: boolean): void {
   for (const [key, tree] of Object.entries(state.felled ?? {})) if (tree.day !== undefined) setBlocked(grid, ...cellOf(key), standing);
 }
 
-/** Mais uma tora tirada da árvore; na última ela cai e abre passagem. */
-function chop(ctx: EconomyContext, state: Economy, site: Worksite, day: number): void {
+/** Fim de um serviço no bosque: mais um corte na árvore, que na última vez cai e abre passagem, ou uma muda no toco. */
+export function tendWood(ctx: EconomyContext, state: Economy, placeId: string, recipe: Recipe, day: number): void {
+  if (recipe.at !== "arvore" && recipe.at !== "muda") return;
+  const site = worksiteFor(ctx.data, state, placeDef(ctx.data, placeId), recipe);
+  if (!site) return;
+  if (recipe.at === "muda") {
+    state.felled![treeKey(site)]!.planted = day;
+    return;
+  }
   const tree = ((state.felled ??= {})[treeKey(site)] ??= { cuts: 0 });
   if (tree.day !== undefined || ++tree.cuts < ctx.data.wood.cuts) return;
   tree.day = day;
   setBlocked(ctx.grid, ...cellOf(treeKey(site)), false);
 }
 
-/** Toda noite as árvores antigas voltam, se nada ocupou o lugar nem há alguém nele. */
+/** Toda noite as mudas crescidas viram árvore, se nada ocupou o lugar nem há alguém nele. */
 function regrow(ctx: EconomyContext, state: Economy, world: World, day: number): void {
   const people: Point[] = [...world.villagers, ...(state.heroAt ? [state.heroAt] : [])];
   for (const [key, tree] of Object.entries(state.felled ?? {})) {
-    if (tree.day === undefined || day - tree.day < ctx.data.wood.regrowDays) continue;
+    if (tree.day === undefined) continue;
     const [i, j] = cellOf(key);
     // Virou terreno de quarteirão: ali não volta árvore.
     if (state.cleared?.includes(key)) {
       delete state.felled![key];
       continue;
     }
+    if (tree.planted === undefined || day - tree.planted < ctx.data.wood.regrowDays) continue;
     if (!isWalkable(ctx.grid, i, j) || people.some((p) => Math.hypot(p.x - i - 0.5, p.z - j - 0.5) < 1.2)) continue;
     delete state.felled![key];
     setBlocked(ctx.grid, i, j, true);
@@ -804,13 +824,14 @@ function work(ctx: EconomyContext, state: Economy, world: World, job: Job): void
   if (recipe.at === "agua" && fishScarce(data, state) && world.tick % 2) return;
   if (++production.progress < recipe.seconds * TICKS_PER_SECOND) return;
   delete state.production[job.place];
-  if (job.place in state.wear && !(active(state, world, "aco") && world.tick % 2)) state.wear[job.place]!++;
+  if (job.place in state.wear && recipe.at !== "muda" && !(active(state, world, "aco") && world.tick % 2)) state.wear[job.place]!++;
   for (const [item, n] of Object.entries(recipe.inputs)) {
     stock[item]! -= n;
     record(state, world.tick, item, -n, `consumo: ${recipe.name}`);
   }
   for (const [item, n] of Object.entries(recipe.outputs)) record(state, world.tick, item, n, `produção: ${recipe.name}`);
   if (recipe.at === "canteiro") tillPlot(state, job.place, recipe, production.plot);
+  tendWood(ctx, state, job.place, recipe, timeOfDay(world.tick).day);
   if (recipe.at !== "local" && Object.keys(recipe.outputs).length) {
     if (recipe.at === "canteiro") state.harvests--;
     else if (recipe.at === "agua") takeFish(state, recipe);
@@ -818,7 +839,6 @@ function work(ctx: EconomyContext, state: Economy, world: World, job: Job): void
       const kind = state.home && spare(data.home!.hunt, state.home.hunt, seasonAt(data, state.home.day));
       if (kind) takeOne(state.home!.hunt, kind);
     }
-    else chop(ctx, state, worksiteFor(ctx, state, placeDef(data, job.place)), timeOfDay(world.tick).day);
     state.harvests++;
     state.cargo[job.worker] = { ...recipe.outputs };
     job.phase = "guardar";
@@ -920,6 +940,16 @@ export function canDo(data: EconomyData, state: Economy, worker: string, profess
   return !!w && (tradesOf(data, state, worker).includes(profession) || (aux && !!w.aux?.includes(profession)));
 }
 
+/** Quem está livre para cada ofício, enquanto se distribui o serviço; refeita a cada tarefa dada. */
+let roster: Map<string, Villager[]> | null = null;
+function freeFor(data: EconomyData, state: Economy, world: World, profession: string, aux: boolean): Villager[] {
+  const key = `${profession}${aux}`, known = roster?.get(key);
+  if (known) return known;
+  const list = idleWorkers(data, state, world, profession, aux);
+  roster?.set(key, list);
+  return list;
+}
+
 export function idleWorkers(data: EconomyData, state: Economy, world: World, profession: string, aux = true): Villager[] {
   return world.villagers.filter(
     (v) => !v.away && !isGuest(state, v.id) && !isIll(state, v.id) && v.period === "trabalho" && canDo(data, state, v.id, profession, aux) && !state.jobs.some((j) => j.worker === v.id),
@@ -932,7 +962,7 @@ export function idleWorkers(data: EconomyData, state: Economy, world: World, pro
  */
 function nearest(ctx: EconomyContext, state: Economy, world: World, profession: string, to: Point, aux: boolean, only?: Account, resident?: 0 | 1) {
   let best: { villager: Villager; distance: number } | null = null;
-  for (const villager of idleWorkers(ctx.data, state, world, profession, aux)) {
+  for (const villager of freeFor(ctx.data, state, world, profession, aux)) {
     if (only !== undefined && villager.id !== only) continue;
     // Produzir é coisa de quem mora na região.
     if (resident !== undefined && sideIn(ctx.data, villager.id) !== resident) continue;
@@ -943,6 +973,7 @@ function nearest(ctx: EconomyContext, state: Economy, world: World, profession: 
 }
 
 function start(ctx: EconomyContext, state: Economy, world: World, job: Job): void {
+  roster?.clear();
   state.jobs.push(job);
   send(ctx, state, world, job);
 }
@@ -992,7 +1023,7 @@ function keptForLunch(ctx: EconomyContext, state: Economy, world: World, from: E
 /** Atribui um transporte de uma unidade; escolhe o par pessoa/origem de menor percurso. */
 function haul(ctx: EconomyContext, state: Economy, world: World, item: ItemId, sources: readonly End[], to: End, aux: boolean, want = 1): boolean {
   // Sem ninguém livre não há por que calcular caminhos.
-  if (!idleWorkers(ctx.data, state, world, ctx.data.carrier, aux).length) return false;
+  if (!freeFor(ctx.data, state, world, ctx.data.carrier, aux).length) return false;
   const target = endPoint(ctx.data, state, to);
   let best: { worker: string; from: End; total: number; leg: number } | null = null;
   for (const from of sources) {
@@ -1129,7 +1160,7 @@ function assign(ctx: EconomyContext, state: Economy, world: World, aux: boolean)
       running ? r.id === running.recipe : isActive(data, state, world, r) && canStart(data, state, end, r),
     );
     // Entre o que dá para fazer, primeiro o que falta na prateleira.
-    const recipe = ready.find((r) => Object.keys(r.outputs).some((item) => state.stock[place.id]![item] === 0)) ?? ready[0];
+    const recipe = ready.find((r) => r.at === "muda") ?? ready.find((r) => Object.keys(r.outputs).some((item) => state.stock[place.id]![item] === 0)) ?? ready[0];
     if (!recipe) continue;
     // Com lenha dos quarteirões no chão, recolhe-se essa antes de cortar mais.
     if (recipe.at === "arvore" && sideOf(ctx.grid, place.access) === 1 && !running && state.sites.some((s) => s.quarter && s.state === "cancelada")) continue;
@@ -1175,6 +1206,7 @@ export function canStart(data: EconomyData, state: Economy, end: End, recipe: Re
   return (
     !lakeRests(data, state, recipe) &&
     !huntRests(data, state, recipe) &&
+    !woodRests(data, state, place, recipe) &&
     !outOfSeason(data, state, recipe) &&
     (!recipe.plot || plotFor(state, place.id, recipe) >= 0) &&
     Object.entries(recipe.inputs).every(([item, n]) => available(data, state, end, item) >= n) &&
@@ -1457,7 +1489,7 @@ function meals(ctx: EconomyContext, state: Economy, world: World): void {
 }
 
 /** Passos entre uma distribuição de serviço e outra; divide os intervalos usados dentro dela. */
-const ASSIGN_EVERY = 5;
+const ASSIGN_EVERY = 10;
 
 /** Um passo da economia, depois do movimento das pessoas. */
 export function tickEconomy(ctx: EconomyContext, state: Economy, world: World): void {
@@ -1495,14 +1527,16 @@ export function tickEconomy(ctx: EconomyContext, state: Economy, world: World): 
   tickQuarters(ctx, state, world);
   shopping(ctx, state, world);
   tickTravelers(ctx, state, world);
-  // Distribuir serviço é o que mais pesa na simulação: duas vezes por segundo bastam.
+  // Distribuir serviço é o que mais pesa na simulação: uma vez por segundo basta.
   if (world.tick % ASSIGN_EVERY) return;
   // Sem ninguém livre no expediente não há o que distribuir: é o caso da noite inteira.
   const busy = new Set(state.jobs.map((j) => j.worker));
   if (!world.villagers.some((v) => !v.away && v.period === "trabalho" && !busy.has(v.id))) return;
   // Primeiro cada um na sua profissão; só depois os bicos.
+  roster = new Map();
   assign(ctx, state, world, false);
   assign(ctx, state, world, true);
+  roster = null;
 }
 
 // ---------- pedidos ----------

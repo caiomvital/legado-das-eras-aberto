@@ -2,6 +2,9 @@ import "./ui/style.css";
 import { mapCard, placeCard, travelAction } from "./ui/cards/map";
 import { createPlace, FOLK } from "./content/lugares";
 import { createVisit, stepVisit, type Visit } from "./sim/visit";
+import { atDoor, enterInterior, stepInterior, type Inside } from "./sim/interior";
+import { INTERIORS } from "./content/interiores";
+import type { InteriorArt } from "./view/assets";
 import { lifeCard, teamsCard } from "./ui/cards/life";
 import { recruit as hire, send } from "./sim/teams";
 import { appointSteward, dismissSteward } from "./sim/steward";
@@ -60,7 +63,7 @@ import { guardiansNow, hearTale, dismiss, followers, knowsEcho, newDungeon, read
 import { createValley, EXIT_REACH, GATE_ACCESS, otherRegion, regionOf, REGIONS, RESERVED, worldGrid } from "./content/regioes";
 import { HERD } from "./content/animais";
 import { createHerd, stepHerd } from "./sim/animals";
-import { createVillage, doorCell } from "./content/vila";
+import { createVillage, doorCell, RESERVED_TOWN } from "./content/vila";
 import { acceptQuest, foeOf, interactionAt, pickUpItem } from "./sim/adventure";
 import { SPEEDS, TICK, isPaused, setPause, timeOfDay, type Speed } from "./sim/clock";
 import { choppingNow, sellersNear, blueprintOf, cancelSite, destinationName, HERO_ACCOUNT, siteAccess, isDormant } from "./sim/economy";
@@ -135,7 +138,7 @@ function start(): void {
       ? { blueprint: plan(CABIN), ground: valley.ground, plot: { x0: REGIONS.vau.x0, spawn: REGIONS.vau.exit, reserved: LOTS } }
       : regionOf(hero).id === "vau"
       ? { blueprint: plan(FOUNDING), ground: valley.ground, plot: { x0: REGIONS.vau.x0, spawn: REGIONS.vau.exit, ...(housemate(economy) ? {} : { payer: HERO_ACCOUNT }), reserved: LOTS } }
-      : { blueprint: plan("banca"), ground: village.ground, plot: undefined };
+      : { blueprint: plan("banca"), ground: village.ground, plot: { x0: 0, spawn: village.spawn, reserved: RESERVED_TOWN } };
   /** Fundado o povoado, construir no Vau é abrir quarteirões. */
   const land = data.land!;
   const planning = () => regionOf(hero).id === "vau" && isFounded(economy);
@@ -163,7 +166,67 @@ function start(): void {
   /** Desenho do lugar e o que já foi colhido nele. */
   let stage: ReturnType<typeof assets.place> | null = null;
   let stageFinds = "";
+  /** A sala em que o herói entrou. O corpo dele na vila espera à porta. */
+  let inside: Inside | null = null;
+  let hall: InteriorArt | null = null;
+  let zoomOutside = 1;
+  const enter = (id: string) => {
+    const plan = INTERIORS[id];
+    if (!plan || !assets.interior || visit) return;
+    select(null);
+    hero.path = [];
+    inside = enterInterior(plan, context, economy, world, routines);
+    visit = { map: plan.map, hero: inside.hero, folk: [], rng: { state: 1 }, spare: 0 };
+    visitKey = `dentro/${id}`;
+    hall = assets.interior(plan);
+    scene.setStage(hall, "dentro");
+    zoomOutside = scene.zoom;
+    scene.setZoom(window.innerHeight > window.innerWidth ? 1.7 : 2);
+    document.body.classList.add("fora");
+    scene.recenter();
+  };
+  const leaveRoom = () => {
+    if (!inside) return;
+    inside = hall = visit = null;
+    visitKey = "";
+    scene.setStage(null);
+    scene.setZoom(zoomOutside);
+    document.body.classList.remove("fora");
+    select(null);
+    scene.recenter();
+  };
+  /** Quem está à mão dentro da sala: vem antes dos móveis. */
+  const beside = () => inside?.guests.filter((g) => g.settled && g.kind !== "cama" && Math.hypot(g.body.x - inside!.hero.x, g.body.z - inside!.hero.z) <= 1.4)
+    .sort((a, b) => Math.hypot(a.body.x - inside!.hero.x, a.body.z - inside!.hero.z) - Math.hypot(b.body.x - inside!.hero.x, b.body.z - inside!.hero.z))[0];
+  const speakTo = (id: string) => {
+    inside!.hero.path = [];
+    if (passing(id)) return select({ kind: "person", id });
+    if (givers.includes(id) && adventure.quest !== "concluida") return ask(adventure.quest === "disponivel" ? "pedido" : adventure.quest === "aceita" ? "lembrete" : "entrega", id);
+    talk(personName(id), talkTo(context, economy, world, id), [["fechar", "Até mais"]]);
+    autosave();
+  };
+  const useRoom = (spot: string) => {
+    if (spot === "sair") return leaveRoom();
+    if (spot === "camas") return rest();
+    if (spot.startsWith("quarto")) {
+      const n = Number(spot.slice(6)), busy = inside!.guests.some((g) => g.settled && g.slot?.room === n);
+      return hud.hint(busy ? "Trancada. Alguém descansa lá dentro." : inside!.plan.rooms[n]!.whose === "despensa" ? "Trancada. É a despensa." : "Trancada. O quarto está vago.");
+    }
+    select({ kind: "place", id: inside!.plan.id });
+  };
+  const roomTouch = () => {
+    const near = beside();
+    if (near) return speakTo(near.id);
+    const spot = within()?.spot;
+    if (spot) useRoom(spot.id);
+  };
   const syncVisit = () => {
+    if (inside) {
+      if (visitKey === `dentro/${inside.plan.id}` && !economy.person?.dead) return;
+      const again = visitKey === "?";
+      leaveRoom();
+      if (again) visitKey = "?";
+    }
     const inRealm = realm.at();
     if (inRealm) {
       const key = `reino/${inRealm}`;
@@ -211,7 +274,7 @@ function start(): void {
     const near = (p: Point) => Math.hypot(visit!.hero.x - p.x, visit!.hero.z - p.z) <= 1.5;
     const folk = visit.folk.find((w) => near(w.body));
     if (folk) return { folk: visit.map.folk.find((p) => p.id === folk.id)! };
-    const spot = visit.map.spots.find((s) => near(s.access));
+    const spot = visit.map.spots.filter((s) => near(s.access)).sort((a, b) => Math.hypot(a.access.x - visit!.hero.x, a.access.z - visit!.hero.z) - Math.hypot(b.access.x - visit!.hero.x, b.access.z - visit!.hero.z))[0];
     return spot ? { spot } : null;
   };
   const greet = (id: string) => {
@@ -222,6 +285,14 @@ function start(): void {
   };
   const clickVisit = (x: number, y: number) => {
     const person = scene.pickActor(x, y);
+    if (inside) {
+      const guest = inside.guests.find((g) => g.id === person);
+      if (guest) return Math.hypot(guest.body.x - inside.hero.x, guest.body.z - inside.hero.z) <= 2.5 ? speakTo(guest.id) : select({ kind: "person", id: guest.id });
+      const hit = scene.pick(x, y), spot = hit && inside.plan.map.spots.find((s) => s.id === hit.buildingId);
+      if (!hit) return;
+      select(spot?.id === "balcao" ? { kind: "place", id: inside.plan.id } : null);
+      return commandMoveTo(inside.plan.map.grid, inside.hero, spot?.access ?? { x: hit.point.x - REGIONS.fora.x0, z: hit.point.z });
+    }
     if (person && visit!.map.folk.some((p) => p.id === person)) return greet(person);
     const hit = scene.pick(x, y);
     if (realm.at()) {
@@ -366,6 +437,13 @@ function start(): void {
     const inn = data.places.find((p) => p.id === "estalagem")!;
     return Math.hypot(hero.x - inn.access.x, hero.z - inn.access.z) <= 2;
   };
+  /** A porta de um prédio em que se entra, ao alcance do herói. */
+  const entrance = () => data.places.find((p) => INTERIORS[p.id] && Math.hypot(hero.x - p.access.x, hero.z - p.access.z) <= 1.3);
+  /** Bem na porta se entra; um passo atrás, um pedido vem antes. */
+  const doorway = () => {
+    const door = entrance(), what = door && nearby();
+    return door && (!what || what.kind === "lembrete" || (what.kind !== "item" && Math.hypot(hero.x - door.access.x, hero.z - door.access.z) <= 0.6)) ? door : undefined;
+  };
   /** No rancho, ou à porta da cabana, também se dorme. */
   const atRanch = () => besideRanch(data, economy, hero);
   /** O serviço ao alcance das mãos, e o convite para ele. */
@@ -493,7 +571,15 @@ function start(): void {
     autosave();
     return true;
   };
+  /** A conversa de quem tem um pedido, na rua ou dentro de casa. */
+  const ask = (kind: "pedido" | "lembrete" | "entrega", id: string) => {
+    const name = personName(id);
+    if (kind === "pedido") talk(name, quest.text.offer, [["aceitar", "Aceitar"], ["fechar", "Agora não"]]);
+    else if (kind === "lembrete") talk(name, quest.text.reminder, [["fechar", "Está bem"]]);
+    else talk(name, "Você achou a minha sacola?", [["entregar", "Entregar a sacola"], ["fechar", "Depois"]]);
+  };
   const interact = () => {
+    if (inside) return held() ? undefined : roomTouch();
     if (visit) {
       if (!held() && realm.at() && realm.touch()) return;
       const here = held() ? null : within();
@@ -504,10 +590,11 @@ function start(): void {
     }
     if (busy() || building || contemplating) return;
     if (enterOrRead()) return;
+    const door = doorway();
+    if (door) return enter(door.id);
     const what = nearby();
     if (!what) {
       if (road()) return journey();
-      if (atInn()) return rest();
       const who = helping() ? null : listener(context, economy, world, hero);
       if (!who) return void workByHand();
       if (visitor(economy)?.id === who) return select({ kind: "person", id: who });
@@ -520,10 +607,7 @@ function start(): void {
       pickUpItem(adventure);
       return autosave();
     }
-    const name = personName(what.person);
-    if (what.kind === "pedido") talk(name, quest.text.offer, [["aceitar", "Aceitar"], ["fechar", "Agora não"]]);
-    else if (what.kind === "lembrete") talk(name, quest.text.reminder, [["fechar", "Está bem"]]);
-    else talk(name, "Você achou a minha sacola?", [["entregar", "Entregar a sacola"], ["fechar", "Depois"]]);
+    ask(what.kind, what.person);
   };
   const choose = (choice: string) => {
     if (!dialog) return;
@@ -573,7 +657,7 @@ function start(): void {
     return !!v && !away(economy) && !v.away && regionOf(v).id === regionOf(hero).id;
   };
   // A câmera só acompanha quem o herói pode ver.
-  const followed = () => (selected?.kind === "person" && visible(selected.id) ? selected.id : HERO_ID);
+  const followed = () => (!inside && selected?.kind === "person" && visible(selected.id) ? selected.id : HERO_ID);
   const diary = () => {
     if (visit ? held() : busy()) return;
     if (building) setBuilding(false);
@@ -1099,6 +1183,7 @@ function start(): void {
       else if (place) select({ kind: "place", id: place.id });
       else if (regionOf(hit.point).id === "vau" && quarterState(economy, quarterAt(land, hit.point)?.id ?? "")) select({ kind: "quarter", id: quarterAt(land, hit.point)!.id });
       else select(null); // andar no chão devolve a câmera ao herói
+      if (house && !place && !target) hud.hint(house.name);
       walkTo(target ? siteAccess(data, target) : place ? place.access : house ? doorCell(house) : hit.point);
     },
     pinch(factor) {
@@ -1177,11 +1262,15 @@ function start(): void {
     return {
       hp: adventure.hp, maxHp: adventure.maxHp ?? ADVENTURE.hero.hp, bandages: adventure.bandages, coins: balanceOf(economy.money, HERO_ACCOUNT),
       mission: missionText(),
-      prompt: visit
+      prompt: inside
+        ? held() || selected ? null : beside() ? `${touch ? "" : "E · "}Falar com ${personName(beside()!.id)}` : within()?.spot ? `${touch ? "" : "E · "}${within()!.spot!.name}` : null
+        : visit
         ? !held() && realm.at() && realm.near() ? `${touch ? "" : "E · "}${realm.near()!.boss ? `Enfrentar ${realm.near()!.boss!.creature.name}` : realm.near()!.find!.kind === "bau" ? "Abrir o baú" : "Colher"}`
         : held() || !within() || (selected?.kind === "spot" && within()!.spot?.id === selected.id) ? null : `${touch ? "" : "E · "}${within()!.folk ? `Falar com ${within()!.folk!.name}` : within()!.spot!.name}`
         : !building && !contemplating && !busy() && delve()
         ? `${touch ? "" : "E · "}${delve()!.label}`
+        : !building && !contemplating && !busy() && doorway()
+        ? `${touch ? "" : "E · "}${INTERIORS[doorway()!.id]!.invite}`
         : what
         ? `${touch ? "" : "E · "}${what.kind === "item" ? "Pegar a sacola" : `Falar com ${personName(what.person)}`}`
         : !building && !contemplating && !busy() && road()
@@ -1190,9 +1279,8 @@ function start(): void {
           ? chorePrompt()
           : !building && !contemplating && !busy() && listener(context, economy, world, hero)
             ? `${touch ? "" : "E · "}Conversar com ${personName(listener(context, economy, world, hero)!)}`
-            : !building && !contemplating && !busy() && atInn()
-              ? `${touch ? "" : "E · "}Dormir até amanhã`
-              : !building && !contemplating && !busy() ? chorePrompt() : null,
+            : !building && !contemplating && !busy()
+              ? chorePrompt() : null,
       dialog,
     };
   };
@@ -1202,6 +1290,11 @@ function start(): void {
     const people = personStates(game);
     const me = people.find((p) => p.id === HERO_ID)!;
     const still = { moving: false, travelled: 0, working: false, resting: false, carrying: null };
+    if (inside) {
+      const body = (id: string, b: Visit["hero"], working = false): PersonState => ({ ...still, id, position: far(b), dirX: b.dirX, dirZ: b.dirZ, moving: b.moving, travelled: b.travelled, working });
+      // Quem dorme está no quarto, de porta trancada.
+      return [body(HERO_ID, inside.hero), ...inside.guests.filter((g) => !(g.settled && g.kind === "cama")).map((g) => body(g.id, g.body, g.settled && g.kind === "cozinha"))];
+    }
     if (visit) {
       const state = (id: string, b: Visit["hero"]): PersonState => ({ ...still, id, position: far(b), dirX: b.dirX, dirZ: b.dirZ, moving: b.moving, travelled: b.travelled });
       const lead = state(HERO_ID, visit.hero);
@@ -1226,6 +1319,13 @@ function start(): void {
     return fighting() || enemy.id === creature.id ? [...people, foe] : people;
   };
 
+  /** De 0 a 1: o tronco no chão no dia da queda, o toco à espera de muda, e a muda até virar árvore. */
+  const regrown = (tree: { day?: number; planted?: number }) => {
+    const { day } = timeOfDay(world.tick);
+    if (tree.planted === undefined) return tree.day === day ? 0 : 0.01;
+    return Math.min(1, 0.21 + (0.79 * Math.max(0, day - tree.planted)) / data.wood.regrowDays);
+  };
+
   let previous = performance.now();
   // Sem compensar o tempo em que a aba ficou oculta.
   document.addEventListener("visibilitychange", () => {
@@ -1235,7 +1335,7 @@ function start(): void {
   });
 
   const card = (): HudState["card"] => {
-    if (visit) {
+    if (visit && !inside) {
       const spot = selected?.kind === "spot" ? visit.map.spots.find((s) => s.id === selected!.id) : undefined;
       if (spot) return realm.at() ? realm.spotCard(spot) : placeCard(trip, spot);
       if (selected?.kind === "bag") return realm.bagCard();
@@ -1539,9 +1639,15 @@ function start(): void {
     }
     playMood({ theme: fighting() || realm.battling ? "combate" : visit || regionOf(hero).id === "arquivo" ? "longe" : night ? "noite" : "vila", night, water, outdoors: !visit && regionOf(hero).id !== "arquivo" && !opening.isOpen });
   };
+  let lotsSeen: ReturnType<typeof works> | null = null, lotsAt = 0;
+  /** Tempo de processador por segundo de jogo, medido, e quanto dele cabe em um quadro. */
+  let worldCost = 1;
+  const WORLD_MS = 12;
   const frame = (now: number) => {
     // Agendado primeiro: um erro em um quadro não pode congelar o jogo.
     requestAnimationFrame(frame);
+    // Em telas de 120 Hz, um quadro sim, um não: o dobro só esquentaria o aparelho.
+    if (now - previous >= 0 && now - previous < 10) return;
     const dt = Math.min(0.1, Math.max(0, (now - previous) / 1000));
     previous = now;
     syncVisit();
@@ -1559,9 +1665,21 @@ function start(): void {
     realm.before(manual !== null);
     if (resting) restStep();
     else if (economy.atlas?.trip) tripStep();
-    else advanceGame(grid, game, routines, dt, visit ? null : manual);
+    else {
+      // Acelerado num aparelho lento, o mundo anda menos por quadro, em vez de prender a tela; nunca menos que em 1x.
+      const step = Math.min(dt, Math.max(dt / Math.max(1, clock.speed), WORLD_MS / (worldCost * clock.speed)));
+      const began = performance.now();
+      advanceGame(grid, game, routines, step, visit ? null : manual);
+      if (step && !isPaused(clock)) worldCost += ((performance.now() - began) / (step * clock.speed) - worldCost) * 0.1;
+    }
     // O tempo da vila espera, mas quem está na rua continua andando.
-    if (visit && !held()) {
+    if (inside && hall) {
+      const stopped = held() || isPaused(clock);
+      stepInterior(inside, context, economy, world, routines, stopped ? null : manual, stopped ? 0 : dt, Math.min(6, clock.speed));
+      const { hour } = timeOfDay(world.tick);
+      hall.sync(inside.guests.flatMap((g) => (g.settled && g.slot?.room !== undefined ? [g.slot.room] : [])), inside.guests.filter((g) => g.settled && g.kind === "mesa" && g.slot?.kind === "mesa").map((g) => ({ x: g.slot!.at.x, z: g.slot!.at.z + 0.6 })), inside.guests.some((g) => g.settled && g.kind === "cozinha"), hour < 6 || hour >= 19);
+      if (atDoor(inside) && !resting) leaveRoom();
+    } else if (visit && !held()) {
       stepVisit(visit, manual, dt);
       realm.after();
     }
@@ -1577,7 +1695,9 @@ function start(): void {
 
     soundscape();
     syncLand();
-    const lots = works(), settled = isFounded(economy);
+    // As lojas e os estoques mudam no ritmo da simulação, não no da tela.
+    if (building || !lotsSeen || now - lotsAt > 90) (lotsSeen = works()), (lotsAt = now);
+    const lots = lotsSeen, settled = isFounded(economy);
     scene.extraBoxes = visit ? visit.map.spots.map((s) => ({
       id: s.id, min: { ...far(s.area), y: 0 }, max: { x: far(s.area).x + s.area.w, y: s.height, z: s.area.z + s.area.d },
     })) : [
@@ -1602,7 +1722,7 @@ function start(): void {
         riding: !visit && isRiding(hero) && followed() === HERO_ID,
         felled: Object.entries(economy.felled ?? {}).flatMap(([key, tree]) => {
           const [x, z] = key.split(",").map(Number) as [number, number];
-          return tree.day === undefined ? [] : [{ x, z, grown: Math.min(1, Math.max(0, (timeOfDay(world.tick).day - tree.day) / data.wood.regrowDays)) }];
+          return tree.day === undefined ? [] : [{ x, z, grown: regrown(tree) }];
         }),
         vanished: vanished(),
         chopping: [
@@ -1622,7 +1742,7 @@ function start(): void {
 
     hud.update({
       ...timeOfDay(world.tick),
-      place: realm.at() ? realm.placeName()
+      place: inside ? inside.plan.name : realm.at() ? realm.placeName()
         : away(economy)
         ? economy.atlas!.at === null ? (economy.atlas!.trip?.sea ? "No mar" : "Na estrada") : placeName(economy.atlas!, economy.atlas!.at)
         : regionOf(personStates(game).find((p) => p.id === followed())!.position).name,
@@ -1655,7 +1775,7 @@ function start(): void {
   if ("serviceWorker" in navigator && import.meta.env.PROD) void navigator.serviceWorker.register("./sw.js").catch(() => {});
 
   // Apoio aos testes no navegador (só leitura pelo testador); não existe no build final.
-  if (import.meta.env.DEV || import.meta.env.MODE === "teste") Object.assign(window, { legado: { get sound() { return soundState(); }, hero, village, scene, world, clock, game, adventure, get resting() { return resting !== null; }, get visit() { return visit; }, get reading() { return !opening.isOpen && flow.reading; }, realm } });
+  if (import.meta.env.DEV || import.meta.env.MODE === "teste") Object.assign(window, { legado: { get sound() { return soundState(); }, hero, village, scene, world, clock, game, adventure, get resting() { return resting !== null; }, get visit() { return visit; }, get inside() { return inside; }, get reading() { return !opening.isOpen && flow.reading; }, realm } });
 }
 
 try {

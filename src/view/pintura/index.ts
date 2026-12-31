@@ -10,6 +10,7 @@ import { fishingLine, hill, shopSigns } from "../pixel/ambiente";
 import { atlas, PIECES, PX, R, SHEET_H as SH, SHEET_W as SW, SLOPE, UP, type Piece } from "./folha";
 import { menagerie } from "./bichos";
 import { CUT, room } from "./comodo";
+import { interiorScene } from "./interior";
 import { person } from "./gente";
 import grassUrl from "./grama.png";
 import dirtUrl from "./terra.png";
@@ -72,10 +73,42 @@ class Batch {
     const depth = (first: number) => Math.max(...[0, 1, 2, 3].map((k) => this.at[(first + k) * 3]! + this.at[(first + k) * 3 + 2]!));
     const quads = Array.from({ length: this.index.length / 6 }, (_, n) => ({ n, far: depth(this.index[n * 6]!) }));
     g.setIndex(quads.sort((a, b) => b.far - a.far).flatMap(({ n }) => this.index.slice(n * 6, n * 6 + 6)));
-    const mesh = new THREE.Mesh(g, material);
-    mesh.frustumCulled = false;
-    return mesh;
+    return new THREE.Mesh(g, material);
   }
+}
+
+/** Lado, em células, de cada bloco do mapa. */
+const TILE = 28;
+/**
+ * Reparte uma malha do mapa inteiro em blocos, e só os que aparecem na tela são desenhados.
+ * Os vértices continuam em um lugar só: quem mexe neles pela malha original não percebe a divisão.
+ */
+function tiles(mesh: THREE.Mesh): THREE.Group {
+  const from = mesh.geometry, at = from.getAttribute("position"), order = from.getIndex()?.array;
+  const blocks = new Map<string, number[]>();
+  for (let n = 0, all = order?.length ?? at.count; n < all; n += 3) {
+    // Triângulo a triângulo: um recorte na divisa pode ficar repartido, e nada muda na tela.
+    const v = order ? order[n]! : n, key = `${Math.floor(at.getX(v) / TILE)},${Math.floor(at.getZ(v) / TILE)}`;
+    let list = blocks.get(key);
+    if (!list) blocks.set(key, (list = []));
+    for (let k = 0; k < 3; k++) list.push(order ? order[n + k]! : n + k);
+  }
+  const group = new THREE.Group();
+  for (const [key, list] of blocks) {
+    const g = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(from.attributes)) g.setAttribute(name, attribute);
+    g.setIndex(list);
+    const box = new THREE.Box3(), corner = new THREE.Vector3();
+    for (const v of list) box.expandByPoint(corner.fromBufferAttribute(at, v));
+    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    // Folga para a árvore que tomba.
+    g.boundingSphere.radius += 4;
+    const block = new THREE.Mesh(g, mesh.material), [x, z] = key.split(",").map(Number) as [number, number];
+    // Da frente para trás também entre blocos.
+    block.renderOrder = mesh.renderOrder - (x + z) / 1000;
+    group.add(block);
+  }
+  return group;
 }
 
 /** Some e volta com trechos de uma malha, juntando os vértices em um ponto só. */
@@ -109,6 +142,8 @@ const CORNERS: Record<string, [number, number]> = {
   padaria: [1183, 490], restaurante: [1183, 490], estalagem: [1002, 325], ferraria: [714, 345], marcenaria: [714, 345], acougue: [1183, 490], curtume: [527, 642], fundicao: [714, 345], estabulo: [527, 642], adega: [527, 642],
   casa: [527, 642], pesqueiro: [527, 642], serraria: [808, 800],
 };
+/** Cores de telhado das moradias; a primeira é a do desenho. */
+const TONES = [null, "#2f6bb0", "#3f8c50", "#d08a24", "#8a52a0"].map((c) => (c ? new THREE.Color(c) : undefined));
 /** Boca da chaminé na imagem. */
 const CHIMNEYS: Record<string, [number, number]> = {
   padaria: [1185, 298], restaurante: [1185, 298], estalagem: [973, 66], ferraria: [728, 142], marcenaria: [728, 142], acougue: [1185, 298], curtume: [538, 449], fundicao: [728, 142], casa: [538, 449], pesqueiro: [538, 449],
@@ -212,7 +247,7 @@ class Shades {
   mesh() {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.at, 3));
-    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x3a2430, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x3a2430, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
     mesh.renderOrder = -7;
     mesh.frustumCulled = false;
     return mesh;
@@ -287,40 +322,50 @@ function landscape(village: Village, models: AssetSet["models"]): Environment {
   // Construções, de dia e de noite.
   const houses = new Map<string, { day: THREE.Mesh; night: THREE.Mesh | null; lot: [number, number, number, number]; roof: { value: number } }>();
   /** Material de casa: acima desta altura nada aparece, e o cômodo fica à vista. */
-  const walls = (roof: { value: number }) => {
+  const walls = (roof: { value: number }, tone?: THREE.Color) => {
     const m = cutouts();
     m.onBeforeCompile = (shader) => {
       shader.uniforms["roof"] = roof;
       shader.vertexShader = `varying float tall;\n${shader.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\ntall = position.y;");
       shader.fragmentShader = `uniform float roof;\nvarying float tall;\n${shader.fragmentShader}`.replace("#include <map_fragment>", "if (tall > roof) discard;\n#include <map_fragment>");
+      if (!tone) return;
+      // Só o vermelho das telhas muda de cor; madeira e reboco ficam como são.
+      shader.uniforms["tone"] = { value: tone };
+      shader.fragmentShader = `uniform vec3 tone;\n${shader.fragmentShader}`.replace("#include <map_fragment>", `#include <map_fragment>
+        vec3 k = diffuseColor.rgb;
+        float red = k.r / (k.g + .004), tile = max(smoothstep(3.6, 5.2, red), smoothstep(.42, .6, k.r) * smoothstep(1.9, 2.4, red));
+        diffuseColor.rgb = mix(k, min(vec3(1.), tone * k.r * 2.), tile * step(.02, k.r));`);
     };
+    // Sem isto as casas de cores diferentes dividiriam o mesmo programa.
+    m.customProgramCacheKey = () => (tone ? "telhado" : "casa");
     return m;
   };
   const tops: Parameters<typeof shopSigns>[0] = {}, heights: Record<string, number> = {};
-  const house = (id: string, x: number, z: number, w: number, d: number, scale = 1) => {
+  const house = (id: string, x: number, z: number, w: number, d: number, scale = 1, art = id, tone?: number) => {
     const roof = { value: 99 };
     const draw = (name: string) => {
       const batch = new Batch();
-      batch.corner(name, CORNERS[id]!, x + w, z + d, scale);
-      const mesh = batch.mesh(walls(roof));
+      batch.corner(name, CORNERS[art]!, x + w, z + d, scale);
+      const mesh = batch.mesh(walls(roof, tone ? TONES[tone] : undefined));
       object.add(mesh);
       return mesh;
     };
+    // As moradias ficam de janela acesa à noite.
     const night = PIECES[`${id}_n`] ? draw(`${id}_n`) : null;
     if (night) night.visible = false;
-    houses.set(id, { day: draw(id), night, lot: [x, z, w, d], roof });
+    houses.set(id, { day: draw(art), night, lot: [x, z, w, d], roof });
     shade.lot(x, z, w, d, id === "estalagem" ? 2 : 1.4);
     // Pontos do desenho levados à vertical da quina da frente, que nada encobre.
-    const s = scale / PX, [cx, cy] = CORNERS[id]!, piece = PIECES[id]!;
+    const s = scale / PX, [cx, cy] = CORNERS[art]!, piece = PIECES[art]!;
     const lift = (px: number, py: number) => {
       const right = (px - cx) * s;
       return { x: x + w + right * R, y: ((cy - py) * s) / UP, z: z + d - right * R };
     };
-    const mouth = CHIMNEYS[id];
+    const mouth = CHIMNEYS[art];
     tops[id] = { top: lift(piece.x + piece.w / 2, piece.y + 14), ...(mouth && { chimney: lift(...mouth) }) };
     heights[id] = id === "estalagem" ? 4.3 : 3;
   };
-  for (const b of village.buildings) house(b.id, b.x, b.z, b.w, b.d);
+  for (const b of village.buildings) house(b.id, b.x, b.z, b.w, b.d, 1, b.art, b.tone);
 
   const prop = (p: Prop) => {
     const x = p.x + p.w / 2, z = p.z + p.d / 2;
@@ -390,7 +435,7 @@ function landscape(village: Village, models: AssetSet["models"]): Environment {
     }
   }
 
-  const flat = lying.mesh(new THREE.MeshBasicMaterial({ map: atlas, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  const flat = lying.mesh(new THREE.MeshBasicMaterial({ map: atlas, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
   flat.renderOrder = -8;
   const shadows = shade.mesh(), cut = standing.mesh(cutouts());
   const leaves = hider(cut), dark = hider(shadows);
@@ -416,7 +461,7 @@ function landscape(village: Village, models: AssetSet["models"]): Environment {
   /** A queda, em segundos de jogo. */
   const FALL = 1.6;
   const signs = shopSigns(tops), line = fishingLine(), beasts = menagerie();
-  object.add(ground.mesh, flat, shadows, cut, hill(village), signs.object, line.object, beasts.object, sunbeams());
+  object.add(ground.mesh, tiles(flat), tiles(shadows), tiles(cut), hill(village), signs.object, line.object, beasts.object, sunbeams());
 
   const setOpen = (id: string, open: boolean) => {
     const h = houses.get(id);
@@ -618,6 +663,7 @@ function camp(): StockArt {
 export function paintedAssets(base: AssetSet): AssetSet {
   return {
     ...base,
+    interior: (plan) => interiorScene(plan, base.restIcon),
     environment: (village) => (village.dark ? base.environment(village) : landscape(village, base.models)),
     stock: (item) => (item === "tora" ? logs() : item === "lona" ? camp() : base.stock(item)),
     site: (blueprint, w, d) => site(base.site(blueprint, w, d), blueprint, w, d),

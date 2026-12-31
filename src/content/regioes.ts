@@ -5,7 +5,7 @@
 import { createGrid, setBlocked, type Grid, type Point } from "../sim/grid";
 import { TRAVEL_TICKS } from "../sim/travel";
 import { ARCHIVE_DOOR, ARCHIVE_X } from "./arquivo";
-import { MAP_SIZE, seeded, TOWN_SIZE, within, type Ground, type Village } from "./vila";
+import { MAP_SIZE, seeded, TOWN_SIZE, WEST_ROAD, within, type Ground, type Village } from "./vila";
 
 export type RegionId = "cedro" | "vau" | "arquivo" | "fora";
 
@@ -20,7 +20,7 @@ export interface Region {
   exit: Point;
 }
 
-const VAU_X = 100;
+const VAU_X = 148;
 /** O Vau tem lugar para crescer; à volta do plano há mata, riacho, lago, campina e morro. */
 export const VAU_SIZE = 96;
 /** Canto do miolo do Vau, onde fica o plano, dentro do mapa dele. */
@@ -33,7 +33,7 @@ export const FAR_X = 300;
 const ROAD_TICKS = TRAVEL_TICKS;
 
 export const REGIONS: Record<RegionId, Region> = {
-  cedro: { id: "cedro", name: "Vila do Cedro", x0: 0, size: TOWN_SIZE, exit: { x: 0.5, z: 48 } },
+  cedro: { id: "cedro", name: "Vila do Cedro", x0: 0, size: TOWN_SIZE, exit: { x: 0.5, z: WEST_ROAD } },
   arquivo: { id: "arquivo", name: "Salões de Pedra", x0: ARCHIVE_X, size: MAP_SIZE, exit: ARCHIVE_DOOR },
   vau: { id: "vau", name: "Vau das Pedras", x0: VAU_X, size: VAU_SIZE, exit: { x: VAU_X + VAU_SIZE - 0.5, z: VAU_AT + 16 } },
   fora: { id: "fora", name: "Longe de casa", x0: FAR_X, size: MAP_SIZE, exit: { x: -100, z: -100 } },

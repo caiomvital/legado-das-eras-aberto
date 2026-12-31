@@ -25,7 +25,7 @@ const only = (kind: GameKind, n = 1) => {
   hunt.wild = hunt.wild.filter((b) => b.kind === kind).slice(0, n);
   return hunt;
 };
-const far = { x: 100.5, z: 0.5 };
+const far = { x: 148.5, z: 0.5 };
 /** O herói com cabana pronta, no dia pedido. */
 function ranch(day = 1) {
   const s = setup(), { state, data, game, context } = s;

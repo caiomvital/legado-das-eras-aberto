@@ -29,7 +29,7 @@ function setup() {
     }
     return !until;
   };
-  const order = (x = 36, z = 56) =>
+  const order = (x = 72, z = 80) =>
     expect(orderBuilding(context, game.economy!.state, village.ground, game.world, game.hero, BLUEPRINTS[0]!, x, z)).toBeNull();
   const carryingToSite = () =>
     game.economy!.state.jobs.some((j) => j.kind === "transport" && j.phase === "levar" && j.to.kind === "site");
@@ -58,7 +58,7 @@ describe("retomada da partida", () => {
     const a = setup();
     const { data, store } = memory();
     a.order();
-    commandMoveTo(a.village.grid, a.game.hero, { x: 59, z: 49 });
+    commandMoveTo(a.village.grid, a.game.hero, { x: 95, z: 73 });
     a.game.clock.speed = 2;
     expect(a.run(4000, a.carryingToSite)).toBe(true);
     a.run(7); // no meio de um passo
@@ -69,7 +69,7 @@ describe("retomada da partida", () => {
     expect(found.ok).toBe(true);
     restoreState(b.game, (found as { ok: true; snapshot: { state: ReturnType<typeof captureState> } }).snapshot.state);
     expect(image(b.game)).toBe(image(a.game));
-    expect(isWalkable(b.village.grid, 36, 56), "a obra volta a bloquear o lote").toBe(false);
+    expect(isWalkable(b.village.grid, 72, 80), "a obra volta a bloquear o lote").toBe(false);
     a.run(6000);
     b.run(6000);
     expect(image(b.game)).toBe(image(a.game));
@@ -100,11 +100,11 @@ describe("retomada da partida", () => {
     s.order();
     const withSite = captureState(s.game);
     restoreState(s.game, empty);
-    expect(isWalkable(s.village.grid, 36, 56)).toBe(true);
+    expect(isWalkable(s.village.grid, 72, 80)).toBe(true);
     restoreState(s.game, withSite);
     restoreState(s.game, withSite);
     expect(s.game.economy!.state.sites).toHaveLength(1);
-    expect(isWalkable(s.village.grid, 36, 56)).toBe(false);
+    expect(isWalkable(s.village.grid, 72, 80)).toBe(false);
   });
 
   it("missão, inventário e sorteio voltam, e o pagamento não se repete", () => {

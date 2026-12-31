@@ -17,7 +17,7 @@ import { LIFE } from "./vida";
 import * as vau from "./regioes";
 import { createValley, REGIONS, VAU_AT } from "./regioes";
 import { createHome, RANCH } from "./rancho";
-import { town, doorCell, FIELD, FISHING, QUARRY, VINEYARD, type Village } from "./vila";
+import { town, doorCell, FIELD, FISHING, QUARRY, VINEYARD, WOODLOT, type Village } from "./vila";
 
 export const ITEMS: Record<string, ItemDef> = {
   tora: { name: "tora", plural: "toras", price: 2 },
@@ -53,7 +53,8 @@ export const ITEMS: Record<string, ItemDef> = {
 };
 
 export const RECIPES: Recipe[] = [
-  { id: "cortar", name: "Cortar lenha", placeType: "patio", profession: "lenhador", inputs: {}, outputs: { tora: 3 }, seconds: 22, at: "arvore", wage: 2 },
+  { id: "cortar", name: "Cortar lenha", placeType: "patio", profession: "lenhador", inputs: {}, outputs: { tora: 4 }, seconds: 13, at: "arvore", wage: 2 },
+  { id: "replantar", name: "Plantar muda", placeType: "patio", profession: "lenhador", inputs: {}, outputs: {}, seconds: 5, at: "muda", wage: 1 },
   { id: "serrar", name: "Serrar tábuas", placeType: "serraria", profession: "serrador", inputs: { tora: 1 }, outputs: { tabua: 1 }, seconds: 18, at: "local", wage: 1 },
   // Do mais simples ao mais trabalhoso: a bancada segue para o próximo quando o anterior está em estoque.
   { id: "fazer_porta", name: "Fazer porta", placeType: "marcenaria", profession: "marceneiro", inputs: { tabua: 1 }, outputs: { porta: 1 }, seconds: 24, at: "local", wage: 2 },
@@ -220,13 +221,13 @@ function valleyWorksites(): Worksite[] {
     .map((t) => ({ t, i: t.x + 1, j: t.z }))
     .filter(({ i, j }) => isWalkable(valley.grid, i, j) && reachable.has(j * valley.grid.width + i))
     .sort((a, b) => Math.hypot(a.i - VAU_AT - 10, a.j - VAU_AT - 12) - Math.hypot(b.i - VAU_AT - 10, b.j - VAU_AT - 12))
-    .slice(0, WORKSITES.vau)
+    .slice(0, VAU_TREES)
     .map(({ t, i, j }) => ({ spot: { x: x + i + 0.5, z: j + 0.5 }, tree: { x: x + t.x + 0.5, z: t.z + 0.5 } }));
 }
 
 function places(village: Village): PlaceDef[] {
   const shops: PlaceDef[] = village.buildings
-    .filter((b) => b.id !== "casa")
+    .filter((b) => b.art !== "casa")
     .map((b) => ({
       id: b.id, type: b.id, name: b.name, x: b.x, z: b.z, w: b.w, d: b.d, height: b.height,
       access: doorCell(b), capacity: {}, piles: {},
@@ -292,14 +293,14 @@ function places(village: Village): PlaceDef[] {
   ];
 }
 
-/** Árvores que o corte pode derrubar em cada região. */
-const WORKSITES = { cedro: 40, vau: 12 };
+/** Tamanho do bosque de corte do Vau: as árvores mais próximas do pátio, fora dos quarteirões. */
+const VAU_TREES = 20;
 
 /**
  * Ordem do corte: perto do pátio, mas pela beira da mata. A árvore com outras em pé à frente
  * (para o lado de x e z maiores, de onde se olha a vila) cairia sem ninguém ver.
  */
-function edgeFirst<T extends { x: number; z: number; distance: number }>(found: T[], all: Point[], count: number): T[] {
+function edgeFirst<T extends { x: number; z: number; distance: number }>(found: T[], all: Point[]): T[] {
   const standing = new Set(all.map((t) => `${t.x},${t.z}`));
   const hidden = (t: Point) => {
     let n = 0;
@@ -307,7 +308,7 @@ function edgeFirst<T extends { x: number; z: number; distance: number }>(found: 
     return n;
   };
   const left = [...found], order: T[] = [];
-  while (left.length && order.length < count) {
+  while (left.length) {
     const cost = left.map((t) => t.distance + hidden(t) * 5);
     const [next] = left.splice(cost.indexOf(Math.min(...cost)), 1);
     order.push(next!);
@@ -316,7 +317,7 @@ function edgeFirst<T extends { x: number; z: number; distance: number }>(found: 
   return order;
 }
 
-/** Células livres junto a árvores, na ordem em que serão cortadas. */
+/** As árvores do bosque de corte, na ordem em que serão cortadas. */
 function worksites(village: Village, routines: Routine[]): Worksite[] {
   const patio = town(2, 22);
   // As árvores da rotina do lenhador não entram no corte.
@@ -326,11 +327,12 @@ function worksites(village: Village, routines: Routine[]): Worksite[] {
   for (const t of village.trees) {
     const i = t.x + 1;
     const j = t.z;
+    if (t.x < WOODLOT.x || t.x >= WOODLOT.x + WOODLOT.w || t.z < WOODLOT.z || t.z >= WOODLOT.z + WOODLOT.d) continue;
     if (kept.some((k) => k && Math.floor(k.x) === t.x && Math.floor(k.z) === t.z)) continue;
     if (!isWalkable(village.grid, i, j) || !reachable.has(j * village.grid.width + i)) continue;
     found.push({ x: t.x, z: t.z, spot: { x: i + 0.5, z: j + 0.5 }, tree: { x: t.x + 0.5, z: t.z + 0.5 }, distance: Math.hypot(i - patio.x, j - patio.z) });
   }
-  return edgeFirst(found, village.trees, WORKSITES.cedro).map(({ spot, tree }) => ({ spot, tree }));
+  return edgeFirst(found, village.trees).map(({ spot, tree }) => ({ spot, tree }));
 }
 
 export function createEconomyData(village: Village, routines: Routine[]): EconomyData {
@@ -361,8 +363,8 @@ export function createEconomyData(village: Village, routines: Routine[]): Econom
     land: createLand(),
     home: createHome(),
     worksites: trees,
-    // Três toras por golpe de trabalho: cada árvore rende seis.
-    wood: { cuts: 2, regrowDays: 8 },
+    // Quatro toras por golpe de trabalho: cada árvore rende oito.
+    wood: { cuts: 2, regrowDays: 8, split: REGIONS.vau.x0 },
     crop: {
       type: "roca", days: 3, dry: 0.4, watered: 1.25,
       seasons: { Primavera: 1, Verão: 1.2, Outono: 0.8, Inverno: 0.2 },

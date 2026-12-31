@@ -81,7 +81,7 @@ export const LOOKS: Record<string, Look> = {
   ...BARTER_LOOKS,
 };
 
-export const BUILDING_STYLES: Record<Building["id"], { roof: number; floors: 1 | 2 }> = {
+export const BUILDING_STYLES: Record<Building["art"], { roof: number; floors: 1 | 2 }> = {
   estalagem: { roof: 0x1f9aa0, floors: 2 },
   padaria: { roof: 0xd9682f, floors: 1 },
   ferraria: { roof: 0x3560b8, floors: 1 },

@@ -24,7 +24,7 @@ describe("prefeito do Vau", () => {
     const s = governed(true);
     const coins = insideCoins(s.state.money);
     expect(orderRoad(s.state)).toBe(true);
-    s.run(8 * TICKS_PER_DAY);
+    s.run(10 * TICKS_PER_DAY);
     expect(roadDone(s.context, s.state)).toBe(GOVERNMENT.road.spots.length);
     expect(s.state.sites.some((x) => x.blueprint === "sobrado")).toBe(false);
     expect(balanceOf(s.state.money, "celina")).toBeLessThan(GOVERNMENT.house.savings);
@@ -36,7 +36,7 @@ describe("prefeito do Vau", () => {
     const s = governed(false);
     const coins = insideCoins(s.state.money);
     orderRoad(s.state);
-    s.run(8 * TICKS_PER_DAY);
+    s.run(10 * TICKS_PER_DAY);
     const done = roadDone(s.context, s.state);
     expect(done).toBeGreaterThan(0);
     expect(done).toBeLessThan(GOVERNMENT.road.spots.length);

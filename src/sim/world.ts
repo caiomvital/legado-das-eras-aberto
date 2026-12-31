@@ -19,6 +19,8 @@ export interface Task {
   carry?: boolean;
   /** Para onde olhar ao chegar. */
   look?: Point;
+  /** Feito dentro de um prédio, e o que se faz lá. Do lado de fora, a pessoa está à porta. */
+  indoors?: { place: string; as: "cozinha" | "atende" | "mesa" };
 }
 
 export interface Routine {
@@ -26,6 +28,8 @@ export interface Routine {
   work: Task[];
   lunch: Task;
   home: Task;
+  /** Passos de caminhada até o trabalho: sai de casa esse tanto antes da hora. */
+  early?: number;
   /** Ainda não chegou à vila. */
   away?: boolean;
 }
@@ -69,6 +73,12 @@ export function periodAt(hour: number): Period {
   return hour >= 6 && hour < 18 ? "trabalho" : "descanso";
 }
 
+/** O período de cada um: de manhã, quem mora longe põe-se a caminho mais cedo. */
+const periodOf = (routine: Routine, tick: number): Period => {
+  const { hour } = timeOfDay(tick), now = periodAt(hour);
+  return now === "descanso" && hour < 6 && routine.early ? periodAt(timeOfDay(tick + routine.early).hour) : now;
+};
+
 export function currentTask(routine: Routine, v: Villager): Task {
   if (v.errand) return v.errand;
   if (v.stay) return v.stay;
@@ -91,7 +101,8 @@ export function createWorld(routines: Routine[], seed: number, gate: Point = { x
     rng: { state: seed >>> 0 },
     villagers: routines.map((r) => {
       // Quem ainda não chegou fica guardado na ponta da estrada da vila.
-      const { x, z } = r.away ? gate : r.home.spot;
+      // Os outros já estão no serviço, se a partida começa em hora de trabalho.
+      const { x, z } = r.away ? gate : r.early && period === "trabalho" ? r.work[0]!.spot : r.home.spot;
       return {
         ...(r.away ? { away: true } : {}),
         id: r.id, x, z, prevX: x, prevZ: z, dirX: 0.707, dirZ: 0.707, path: [], travelled: 0,
@@ -103,10 +114,10 @@ export function createWorld(routines: Routine[], seed: number, gate: Point = { x
 
 export function tickWorld(grid: Grid, world: World, routines: Routine[]): void {
   world.tick++;
-  const period = periodAt(timeOfDay(world.tick).hour);
   for (const v of world.villagers) {
     if (v.away) continue;
     const routine = routines.find((r) => r.id === v.id)!;
+    const period = periodOf(routine, world.tick);
     v.prevX = v.x;
     v.prevZ = v.z;
     if (v.period !== period) {

@@ -88,7 +88,7 @@ function gableRoof(parent: THREE.Object3D, w: number, d: number, h: number, y: n
   box(parent, w + 0.45, 0.14, 0.18, 0x5a3522, 0, y + h, 0);
 }
 
-function signTexture(id: Building["id"]): THREE.CanvasTexture {
+function signTexture(id: Building["art"]): THREE.CanvasTexture {
   return canvasTexture(16, 16, (ctx) => {
     ctx.fillStyle = "#4a2c18";
     ctx.fillRect(0, 0, 16, 16);
@@ -117,7 +117,7 @@ function signTexture(id: Building["id"]): THREE.CanvasTexture {
 }
 
 function buildingModel(b: Building): THREE.Group {
-  const { roof, floors } = BUILDING_STYLES[b.id];
+  const { roof, floors } = BUILDING_STYLES[b.art];
   const group = new THREE.Group();
   group.name = b.id;
   const w = b.w - 0.3;
@@ -162,7 +162,7 @@ function buildingModel(b: Building): THREE.Group {
     else window(east, -d / 3, y);
   }
 
-  const sign = new THREE.MeshLambertMaterial({ map: signTexture(b.id) });
+  const sign = new THREE.MeshLambertMaterial({ map: signTexture(b.art) });
   const signGeometry = new THREE.BoxGeometry(0.62, 0.62, 0.62);
   if (b.id === "padaria") {
     // Na lateral, para o toldo não encobrir a placa.

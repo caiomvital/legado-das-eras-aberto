@@ -238,7 +238,9 @@ function tickChore(ctx: EconomyContext, state: Economy, world: World, person: Pe
     if (work.progress < rules.seconds[work.chore] * TICKS_PER_SECOND) return;
     if (work.chore === "derrubar") {
       const [x, z] = work.at.split(",").map(Number) as [number, number];
-      (state.felled ??= {})[work.at] = { cuts: data.wood.cuts, day: timeOfDay(world.tick).day };
+      // Sozinho, o herói já deixa a muda no lugar.
+      const { day } = timeOfDay(world.tick);
+      (state.felled ??= {})[work.at] = { cuts: data.wood.cuts, day, planted: day };
       setBlocked(ctx.grid, x, z, false);
       gain(rules.wood, rules.logs, "produção: árvore derrubada pelo herói");
     } else if (work.chore === "pescar") {

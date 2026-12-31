@@ -31,7 +31,7 @@ describe("ferimentos e provisões", () => {
     state.hp = 10;
     stepAdventure(ADVENTURE, state, ARCHIVE_DOOR, 20);
     expect(state.hp).toBe(10);
-    stepAdventure(ADVENTURE, state, { x: 46.5, z: 49.5 }, 20);
+    stepAdventure(ADVENTURE, state, { x: 82.5, z: 73.5 }, 20);
     expect(state.hp).toBeGreaterThan(10);
   });
 

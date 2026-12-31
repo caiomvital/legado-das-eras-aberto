@@ -21,7 +21,7 @@ describe("o Arquivo", () => {
       const end = path[path.length - 1];
       return !!end && Math.hypot(end.x - to.x, end.z - to.z) < 0.1;
     };
-    expect(reaches({ x: 195, z: 40 }, GATE_ACCESS)).toBe(true);
+    expect(reaches({ x: 243, z: 40 }, GATE_ACCESS)).toBe(true);
     for (const spot of [...DUNGEON.guardians, ...DUNGEON.tablets]) expect(reaches(ARCHIVE_DOOR, spot.at), spot.id).toBe(true);
   });
 
@@ -93,4 +93,10 @@ describe("o segredo do mundo", () => {
     expect(note!.text).toBe(DUNGEON.tablets[0]!.text);
     expect(note!.source).toBe("Salões de Pedra: Primeira inscrição");
   });
+});
+
+it("o líder rival acampa em chão livre, perto da porta do Arquivo", () => {
+  const { at } = DUNGEON.rival!.leader;
+  expect(Math.hypot(at.x - GATE_ACCESS.x, at.z - GATE_ACCESS.z)).toBeLessThan(8);
+  expect(findPath(grid(), GATE_ACCESS, at, 0.3).length).toBeGreaterThan(0);
 });
