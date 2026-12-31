@@ -81,6 +81,11 @@ function thing(t: Thing, index: number): THREE.Group {
       block(g, 0.7, 1.1, 0.3, "#c4bcd0", 0, 0.55, 0);
       for (const y of [0.45, 0.65, 0.85]) block(g, 0.45, 0.07, 0.34, "#6a6480", 0, y, 0);
       break;
+    case "prova":
+      block(g, 0.9, 0.2, 0.9, "#948ea4", 0, 0.1, 0);
+      block(g, 0.56, 0.8, 0.56, "#c4bcd0", 0, 0.6, 0);
+      block(g, 0.34, 0.34, 0.34, "#ffd860", 0, 1.2, 0).rotation.y = Math.PI / 4;
+      break;
     case "palmeira": {
       part(g, new THREE.CylinderGeometry(0.11, 0.18, 1.7, 7), flat("#b4702e"), 0, 0.85, 0);
       for (let n = 0; n < 6; n++) {

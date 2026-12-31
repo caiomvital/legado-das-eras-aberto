@@ -9,6 +9,7 @@ import { groundAt, MARGIN, sizeOf } from "../canvas";
 import { fishingLine, hill, shopSigns } from "../pixel/ambiente";
 import { atlas, PIECES, PX, R, SHEET_H as SH, SHEET_W as SW, SLOPE, UP, type Piece } from "./folha";
 import { menagerie } from "./bichos";
+import { CUT, room } from "./comodo";
 import { person } from "./gente";
 import grassUrl from "./grama.png";
 import dirtUrl from "./terra.png";
@@ -284,19 +285,30 @@ function landscape(village: Village, models: AssetSet["models"]): Environment {
   }
 
   // Construções, de dia e de noite.
-  const houses = new Map<string, { day: THREE.Mesh; night: THREE.Mesh | null }>();
+  const houses = new Map<string, { day: THREE.Mesh; night: THREE.Mesh | null; lot: [number, number, number, number]; roof: { value: number } }>();
+  /** Material de casa: acima desta altura nada aparece, e o cômodo fica à vista. */
+  const walls = (roof: { value: number }) => {
+    const m = cutouts();
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms["roof"] = roof;
+      shader.vertexShader = `varying float tall;\n${shader.vertexShader}`.replace("#include <begin_vertex>", "#include <begin_vertex>\ntall = position.y;");
+      shader.fragmentShader = `uniform float roof;\nvarying float tall;\n${shader.fragmentShader}`.replace("#include <map_fragment>", "if (tall > roof) discard;\n#include <map_fragment>");
+    };
+    return m;
+  };
   const tops: Parameters<typeof shopSigns>[0] = {}, heights: Record<string, number> = {};
   const house = (id: string, x: number, z: number, w: number, d: number, scale = 1) => {
+    const roof = { value: 99 };
     const draw = (name: string) => {
       const batch = new Batch();
       batch.corner(name, CORNERS[id]!, x + w, z + d, scale);
-      const mesh = batch.mesh(cutouts());
+      const mesh = batch.mesh(walls(roof));
       object.add(mesh);
       return mesh;
     };
     const night = PIECES[`${id}_n`] ? draw(`${id}_n`) : null;
     if (night) night.visible = false;
-    houses.set(id, { day: draw(id), night });
+    houses.set(id, { day: draw(id), night, lot: [x, z, w, d], roof });
     shade.lot(x, z, w, d, id === "estalagem" ? 2 : 1.4);
     // Pontos do desenho levados à vertical da quina da frente, que nada encobre.
     const s = scale / PX, [cx, cy] = CORNERS[id]!, piece = PIECES[id]!;
@@ -417,6 +429,8 @@ function landscape(village: Village, models: AssetSet["models"]): Environment {
   object.add(crops);
   let rows = "";
   const away = new Set<string>();
+  const rooms = new Map<string, THREE.Group>();
+  let uncovered: string | null = null;
   let before: string | null = null, sprouts = "";
   return {
     pitch: Math.PI / 6,
@@ -474,6 +488,24 @@ function landscape(village: Village, models: AssetSet["models"]): Environment {
       const batch = new Batch();
       for (const p of plots) batch.stand(p.look === "horta" ? "horta_madura" : `roca_${p.look}`, p.x, p.z, 1, false, 15);
       if (plots.length) crops.add(batch.mesh(cropSkin));
+    },
+    setOpened(id) {
+      const next = id && id !== "serraria" && houses.has(id) ? id : null;
+      if (next === uncovered) return;
+      if (uncovered) {
+        houses.get(uncovered)!.roof.value = 99;
+        rooms.get(uncovered)!.visible = false;
+      }
+      uncovered = next;
+      if (!next) return;
+      const h = houses.get(next)!;
+      h.roof.value = CUT;
+      let inside = rooms.get(next);
+      if (!inside) {
+        rooms.set(next, (inside = room(next, ...h.lot)));
+        object.add(inside);
+      }
+      inside.visible = true;
     },
     setBeasts: (list, seconds) => beasts.update(list, seconds),
     setRegrowth(sizes) {

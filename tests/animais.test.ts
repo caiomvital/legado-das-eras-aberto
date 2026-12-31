@@ -22,7 +22,8 @@ describe("bichos da vila", () => {
     }
     for (const [id, s] of seen) {
       expect(s.moods.size, id).toBeGreaterThan(2);
-      expect(s.far, id).toBeGreaterThan(3);
+      // Os porcos e o cavalo vivem cercados.
+      expect(s.far, id).toBeGreaterThan(/^(porco|cavalo)/.test(id) ? 1 : 3);
     }
   });
 

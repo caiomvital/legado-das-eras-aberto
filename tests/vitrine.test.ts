@@ -33,7 +33,7 @@ describe("o que se vê da loja por fora", () => {
         const said = placeReport(data, economy, world, id).rows.filter(([label]) => label === "Situação").map(([, text]) => text);
         expect(sign.working, `${id}: ${said.join()}`).toBe(said.includes("Produzindo"));
         if (sign.lack === "moedas") expect(said.join()).toMatch(/sem moedas/);
-        else if (sign.lack) expect(said.join()).toContain(`falta ${data.items[sign.lack]!.name}`);
+        else if (sign.lack) expect(said.join()).toMatch(new RegExp(`(falta|há pouco) ${data.items[sign.lack]!.name}`));
         if (sign.working) seen.working++;
         if (sign.lack) seen.lack++;
         if (!sign.open) seen.closed++;

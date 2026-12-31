@@ -21,17 +21,54 @@ async function encontrarLobo(j) {
   return j.andarAte(wolfAt, { ate: async () => (await j.estado()).combat !== null });
 }
 
+/** Aperta um comando da tela de batalha, como um dedo. */
+async function comando(j, nome) {
+  // A tela da luta abre no quadro seguinte ao encontro.
+  if (!(await j.page.isVisible(".batalha"))) await j.quadros(3);
+  // Enquanto as falas da rodada passam, ainda não há o que apertar.
+  for (let i = 0; i < 40; i++) {
+    if (await j.page.evaluate(() => [...document.querySelectorAll(".batalha button")].some((e) => e.getClientRects().length && !e.disabled) || !document.querySelector(".batalha")?.getClientRects().length)) break;
+    await j.page.waitForTimeout(100);
+  }
+  const apertar = async (texto) => {
+    const id = await j.page.evaluate((t) => {
+      const b = [...document.querySelectorAll(".batalha button")].find((e) => e.getClientRects().length && !e.disabled && e.textContent.replace(/^(\d|E|R|Esc|-)/, "").startsWith(t));
+      document.querySelector("[data-roteiro]")?.removeAttribute("data-roteiro");
+      b?.setAttribute("data-roteiro", "sim");
+      return !!b;
+    }, texto);
+    if (id) await j.botao("[data-roteiro]", 3);
+    return id;
+  };
+  if (nome === "curativo") {
+    await apertar("Itens");
+    if (await apertar("Curativo")) return;
+    await apertar("Voltar");
+    return void (await apertar("Atacar"));
+  }
+  await apertar({ atacar: "Atacar", defender: "Defender", fugir: "Fugir", continuar: "Continuar" }[nome]);
+}
+/** Espera as falas da última rodada e fecha a tela de batalha. */
+async function sairDaLuta(j) {
+  for (let i = 0; i < 20 && (await j.page.isVisible(".batalha")); i++) {
+    await comando(j, "continuar");
+    await j.page.waitForTimeout(150);
+    await j.quadros(2);
+  }
+  await j.quadros(8);
+}
+
 /** Luta usando os botões do jogo até o fim e continua. */
 async function lutar(j, escolher) {
   for (let turno = 0; turno < 40; turno++) {
     const s = await j.estado();
     if (!s.combat) return;
     if (s.combat.over) break;
-    await j.botao(`[data-fight="${escolher(s)}"]`);
+    await comando(j, escolher(s));
     await conferir(j, "combate");
   }
   await j.foto("fim-do-combate");
-  await j.tecla("e", 10);
+  await sairDaLuta(j);
 }
 
 /** Procura com o ponteiro um lote válido na clareira. */
@@ -41,6 +78,9 @@ async function pedirBanca(j) {
     const { village } = window.legado;
     return village.ground.flatMap((kind, i) => (kind === "clearing" ? [{ x: (i % village.grid.width) + 1, z: Math.floor(i / village.grid.width) + 0.5 }] : []));
   });
+  // Em tela pequena o lote pode estar fora de vista: arrasta e procura de novo.
+  for (const [dx, dy] of j.toque ? [[0, 0], [180, 0], [0, 200], [-180, 0], [-180, 0], [0, -200], [0, -200]] : [[0, 0]]) {
+  if (dx || dy) await j.arrastar(dx, dy);
   for (const lot of lots) {
     const p = await j.tela(lot);
     if (j.toque) {
@@ -55,6 +95,7 @@ async function pedirBanca(j) {
       if (j.toque && (await j.estado()).sites.length === 0) await j.clicar(p.x, p.y);
       return (await j.estado()).sites.length === 1;
     }
+  }
   }
   return false;
 }
@@ -523,10 +564,7 @@ export async function explorador(j, passo, { semente = 1, acoes = 500 } = {}) {
   for (let i = 0; i < 6; i++) {
     const s = await j.estado();
     if (await j.texto(".salvar .painel")) await j.botao('[data-a="newGame"]');
-    else if (s.combat) {
-      if (!s.combat.over) await j.tecla("4");
-      await j.tecla("e");
-    } else await j.tecla("Escape");
+    else await j.tecla("Escape");
   }
   await j.soltarTempo();
   const a = (await j.estado()).tick;
@@ -609,6 +647,8 @@ export async function povoado(j, passo) {
   await j.botao('[data-act="invite"]');
   await j.botao('[data-act="appoint:celina"]');
   await j.botao('[data-act="road"]');
+  await j.botao('[data-act="delegate"]');
+  j.exigir(/Plano do prefeito/.test(await ficha()), "o plano do prefeito não aparece na ficha");
   j.exigir(/Celina/.test(await ficha()), `a ficha não mostra o prefeito: ${await ficha()}`);
   await conferir(j, "prefeito nomeado");
   await j.foto("08-prefeito");
@@ -762,7 +802,7 @@ export async function arquivo(j, passo) {
   await conferir(j, "combate no Arquivo");
   await j.foto("13-sentinela");
   for (let i = 0; i < 12 && !(await j.page.evaluate(() => window.legado.adventure.encounter.outcome)); i++) await j.tecla("1", 6);
-  await j.tecla("e", 10);
+  await sairDaLuta(j);
   j.exigir(!(await fighting()), "o combate não terminou");
 
   passo("ler a inscrição");
@@ -778,6 +818,81 @@ export async function arquivo(j, passo) {
   await j.tecla("e", 15);
   const { hero } = await j.estado();
   j.exigir(hero.x > 100 && hero.x < 200, "não voltei ao Vau");
+}
+
+/** Uma ruína inteira: a prova, a porta, quem a guarda, a magia e a peça com história. */
+export async function ruina(j, passo) {
+  passo("entrar na Casa do Rei Farto");
+  await j.abrir();
+  await j.page.evaluate(() => {
+    const r = window.legado.realm.realm();
+    r.invincible = true;
+    r.arts = { golpe: 900, vigor: 300, tecnica: 900 };
+    window.legado.realm.enter("ruina_ouro", null);
+  });
+  await j.quadros(20);
+  await conferir(j, "ruína");
+  await j.foto("ruina");
+  const usar = async (id) => {
+    await j.page.evaluate((s) => {
+      const { visit, realm } = window.legado;
+      const spot = visit.map.spots.find((p) => p.id === s || p.service === s);
+      Object.assign(visit.hero, { x: spot.access.x, z: spot.access.z, path: [] });
+      realm.use(spot);
+    }, id);
+    await j.quadros(5);
+  };
+  passo("a porta não abre para quem pega");
+  await usar("prova0");
+  await conferir(j, "mesa posta");
+  await j.foto("ruina-mesa");
+  await j.botao('.dialogo [data-choice="0"]', 4);
+  await j.botao(".dialogo button", 4);
+  await usar("prova3");
+  await j.botao('.dialogo [data-choice="0"]', 4);
+  j.exigir(/Nem se mexe/.test((await j.texto(".dialogo")) ?? ""), "a porta abriu para quem pegou");
+  await j.botao(".dialogo button", 4);
+  await usar("passagem");
+  j.exigir((await j.page.evaluate(() => window.legado.realm.at())) === "ruina_ouro", "a passagem fechada deixou passar");
+  passo("devolver e passar");
+  await usar("prova0");
+  await j.botao('.dialogo [data-choice="0"]', 4);
+  await j.botao(".dialogo button", 4);
+  await usar("prova3");
+  await j.botao('.dialogo [data-choice="0"]', 4);
+  j.exigir(/aberta/.test((await j.texto(".dialogo")) ?? ""), "a porta não abriu");
+  await j.botao(".dialogo button", 4);
+  await usar("passagem");
+  await j.quadros(15);
+  if (!j.exigir((await j.page.evaluate(() => window.legado.realm.at())) === "ruina_ouro_2", "não cheguei ao fundo")) return;
+  await j.page.evaluate(() => {
+    const { visit, realm } = window.legado, { at } = realm.boss();
+    Object.assign(visit.hero, { x: at.x - 1.6, z: at.z, path: [] });
+  });
+  await j.quadros(10);
+  await j.foto("ruina-fundo");
+  passo("vencer quem guarda");
+  await j.page.evaluate(() => window.legado.realm.touch());
+  await j.quadros(4);
+  await conferir(j, "guardião");
+  await j.foto("ruina-guardiao");
+  const lutando = () => j.page.evaluate(() => window.legado.realm.battling);
+  for (let i = 0; i < 60 && (await lutando()); i++) {
+    await comando(j, "atacar");
+    await comando(j, "continuar");
+  }
+  j.exigir(!(await lutando()), "a luta com o guardião não terminou");
+  await j.quadros(4);
+  j.exigir(/Mão de Ouro/.test((await j.texto(".dialogo")) ?? ""), "não aprendi a magia");
+  await j.foto("ruina-magia");
+  await conferir(j, "magia aprendida");
+  await j.botao(".dialogo button", 4);
+  const r = await j.page.evaluate(() => window.legado.realm.realm());
+  j.exigir(r.flags["magia:mao_ouro"] === 1 && r.bag.anel_fosco === 1, "a magia ou o anel não ficou com o herói");
+}
+export async function ruinaNoCelular(j, passo) {
+  j.toque = true;
+  await ruina(j, passo);
 }
 
 /** Atravessar o primeiro corredor só com o teclado: W tem de levar para o fundo. */
@@ -833,8 +948,8 @@ export async function arquivoNoCelular(j, passo) {
   if (!j.exigir(s.luta, `tocando não cheguei à sentinela: ${s.x.toFixed(1)}, ${s.z.toFixed(1)}`)) return;
   await conferir(j, "combate");
   await j.foto("17-combate-celular");
-  for (let i = 0; i < 12 && !(await estado()).luta?.outcome; i++) await j.botao('[data-fight="atacar"]', 6);
-  await j.botao('.combate [data-a="resume"]', 10);
+  for (let i = 0; i < 12 && !(await estado()).luta?.outcome; i++) await comando(j, "atacar");
+  await sairDaLuta(j);
   s = await estado();
   j.exigir(!s.luta && !s.pausas.length, `o jogo ficou preso depois da luta: ${s.pausas}`);
 
@@ -902,7 +1017,7 @@ export async function sobrevivencia(j, passo) {
   await conferir(j, "combate com os Cinzentos");
   await j.foto("19-cinzentos");
   for (let i = 0; i < 14 && !(await j.page.evaluate(() => window.legado.adventure.encounter.outcome)); i++) await j.tecla("1", 6);
-  await j.tecla("e", 10);
+  await sairDaLuta(j);
   j.exigir(!(await fighting()), "o combate não terminou");
 }
 
@@ -1039,6 +1154,139 @@ export async function navegacao(j, passo) {
 }
 
 /** Candidatar-se e governar: imposto, serviços e festa pela tela. */
+export async function viver(j, passo) {
+  passo("escolher como viver e contratar uma equipe");
+  await j.abrir();
+  // Atalho do roteiro: moedas, amigos e o cargo, para chegar logo às escolhas.
+  await j.page.evaluate(() => {
+    const { game } = window.legado, { state } = game.economy;
+    const money = state.money;
+    for (const who of ["heroi", "vila"]) {
+      money.balances[who] = (money.balances[who] ?? 0) + 120;
+      money.ledger.push({ day: 1, from: null, to: who, amount: 120, reason: "roteiro" });
+    }
+    state.person.relations ??= {};
+    for (const id of ["bento", "dora", "lia"]) state.person.relations[id] = { trust: 40, dating: false, lastTalk: 0 };
+    state.rule = { since: 1, tax: 1, stipend: 0, services: [], approval: 60, review: 15 };
+  });
+  const state = () => j.page.evaluate(() => { const { teams, rule } = window.legado.game.economy.state; return { teams, rule }; });
+  await j.quadros(15);
+  await j.page.evaluate(() => document.querySelector('[data-a="self"]').click());
+  await j.quadros(15);
+  await j.botao('[data-act="life:x"]', 6);
+  await conferir(j, "como viver");
+  await j.foto("60-viver");
+  await j.botao('[data-act="teams:x"]', 6);
+  for (let n = 0; n < 3; n++) await j.botao('[data-act="recruit:x"]', 6);
+  j.exigir((await state()).teams?.band.length === 3, "a equipe não foi contratada");
+  await conferir(j, "equipes");
+  await j.foto("61-equipes");
+  await j.botao('[data-act="send:campo_planicie"]', 6);
+  j.exigir((await state()).teams.out.length === 1, "a equipe não partiu");
+
+  passo("deixar a vila com um amigo e reassumir");
+  await j.botao('[data-act="life:x"]', 6);
+  await j.botao('[data-act="steward:dora"]', 6);
+  j.exigir((await state()).rule.steward?.id === "dora", "Dora não assumiu a vila");
+  await conferir(j, "vila delegada");
+  await j.foto("62-delegada");
+  await j.botao('[data-act="resume:x"]', 6);
+  j.exigir(!(await state()).rule.steward, "o governo não voltou");
+}
+
+/** Abrir a ficha destampa o prédio; o som toca, muda de modo e se cala. */
+export async function telhadosESom(j, passo) {
+  passo("abrir o telhado de cada prédio");
+  await j.abrir();
+  await j.quadros(15);
+  const predios = ["padaria", "estalagem", "ferraria", "marcenaria"];
+  for (const id of predios) {
+    const p = await j.page.evaluate((qual) => {
+      const { village, scene } = window.legado, b = village.buildings.find((x) => x.id === qual);
+      scene.lookAt({ x: b.x + b.w / 2, z: b.z + b.d / 2 });
+      return { x: b.x + b.w, z: b.z + b.d };
+    }, id);
+    await j.quadros(3);
+    const at = await j.tela(p);
+    await j.clicar(at.x, at.y - 30);
+    await j.quadros(4);
+    j.exigir(!!(await j.page.$(".ficha:not([hidden])")), `a ficha de ${id} não abriu`);
+    await j.foto(`80-${id}`);
+    await j.botao('[data-a="fechar"]', 4);
+  }
+  passo("ligar e desligar o som");
+  const som = () => j.page.evaluate(() => window.legado.sound);
+  const antes = await som();
+  j.exigir(antes.mode === "tudo" && antes.state !== "fechado", `o som não abriu com o primeiro toque (${antes.state})`);
+  await j.botao('[data-a="menu"]', 4);
+  await conferir(j, "menu com som");
+  await j.foto("81-menu");
+  await j.botao('[data-a="sound"]', 2);
+  j.exigir((await som()).mode === "efeitos", "o botão não tirou a música");
+  await j.botao('[data-a="sound"]', 2);
+  j.exigir((await som()).mode === "nada", "o botão não calou o jogo");
+}
+export async function telhadosNoCelular(j, passo) {
+  j.toque = true;
+  await telhadosESom(j, passo);
+}
+
+/** Fundar uma organização, virar reino e ver retrato e barras nas fichas. */
+export async function organizacoes(j, passo) {
+  passo("fundar uma guilda com os amigos");
+  await j.abrir();
+  // Atalho do roteiro: amigos, moedas, cargo e tudo o que um reino pede.
+  await j.page.evaluate(() => {
+    const { game } = window.legado, { state } = game.economy, { money } = state;
+    for (const who of ["heroi", "vila"]) {
+      money.balances[who] = (money.balances[who] ?? 0) + 200;
+      money.ledger.push({ day: 1, from: null, to: who, amount: 200, reason: "roteiro" });
+    }
+    state.person.relations ??= {};
+    for (const id of ["bento", "dora", "lia"]) state.person.relations[id] = { trust: 45, dating: false, lastTalk: 0 };
+    state.rule = { since: 1, tax: 1, stipend: 0, services: [], approval: 80, review: 15 };
+  });
+  const estado = () => j.page.evaluate(() => { const { orders, crown } = window.legado.game.economy.state; return { orders, crown }; });
+  await j.quadros(15);
+  await j.page.evaluate(() => document.querySelector('[data-a="self"]').click());
+  await j.quadros(15);
+  j.exigir(await j.page.isVisible(".ficha .retrato"), "a ficha do herói abriu sem retrato");
+  j.exigir(await j.page.isVisible(".ficha .barra"), "a ficha do herói abriu sem barra de vida");
+  await conferir(j, "ficha com retrato");
+  await j.foto("70-retrato");
+  await j.botao('[data-act="life:x"]', 6);
+  await j.botao('[data-act="orders:x"]', 6);
+  await conferir(j, "organizações");
+  await j.botao('[data-act="foundorder:guilda"]', 6);
+  j.exigir((await estado()).orders?.[0]?.members.length === 4, "a guilda não nasceu com os amigos");
+  await conferir(j, "guilda");
+  await j.foto("71-guilda");
+  await j.botao('[data-act="order:porta"]', 6);
+  j.exigir((await estado()).orders[0].open === false, "a regra de entrada não mudou");
+
+  passo("virar um reino");
+  await j.botao('[data-act="orders:x"]', 6);
+  await j.botao('[data-act="life:x"]', 6);
+  await j.botao('[data-act="crown:x"]', 6);
+  await conferir(j, "exigências do reino");
+  await j.foto("72-exigencias");
+  j.exigir(!(await j.page.$('[data-act="proclaim:coroa"]')), "deixou fundar o reino sem cumprir as exigências");
+  await j.page.evaluate(() => {
+    const { state } = window.legado.game.economy;
+    state.crown = { name: "Reino do Cedro", since: 1, form: "conselho", ruler: "heroi", lands: {}, stability: 60, changed: 1 };
+    // O mapa das cidades nasce na primeira consulta.
+    state.atlas ??= { seed: 7, at: null, trip: null, known: {}, cargo: {}, mounts: [] };
+  });
+  await j.quadros(15);
+  await conferir(j, "reino");
+  await j.foto("73-reino");
+  j.exigir(/Estabilidade/.test((await j.texto(".ficha")) ?? ""), "a ficha do reino não mostra a estabilidade");
+}
+export async function organizacoesNoCelular(j, passo) {
+  j.toque = true;
+  await organizacoes(j, passo);
+}
+
 export async function governo(j, passo) {
   passo("juntar apoios e candidatar-se");
   await j.abrir();
@@ -1081,6 +1329,15 @@ export async function governo(j, passo) {
   j.exigir(!after.rule.case && after.rule.laws.includes("toque") && after.works.praca, "lei, obra ou julgamento não valeram");
   await conferir(j, "governo completo");
   await j.foto("24b-obras");
+
+  passo("dividir os materiais");
+  await j.botao('[data-act^="quotas:0/"]', 4);
+  const primeiro = await j.page.getAttribute('[data-act^="quota:0/"]', "data-act");
+  await j.botao(`[data-act="${primeiro}"]`, 4);
+  const cotas = await j.page.evaluate(() => Object.values(window.legado.game.economy.state.quotas ?? {}));
+  j.exigir(cotas.length === 1 && cotas[0] === 4, `a cota não mudou: ${JSON.stringify(cotas)}`);
+  await conferir(j, "cotas");
+  await j.foto("24c-cotas");
 }
 
 /** O reino: ir à capital pelo mapa, conversar, comprar, dormir, lutar no campo e abrir o baú. */

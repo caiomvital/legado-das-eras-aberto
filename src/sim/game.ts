@@ -118,7 +118,7 @@ export function advanceGame(
     const { adventure } = game;
     // No reino o corpo do herói não está na vila: nada o encontra lá.
     const realmAt = game.economy?.state.realm?.at;
-    if (adventure && !realmAt?.startsWith("campo") && stepAdventure(adventure.data, adventure.state, game.hero, STEP)) {
+    if (adventure && !/^(campo|ruina)_/.test(realmAt ?? "") && stepAdventure(adventure.data, adventure.state, game.hero, STEP)) {
       // O mundo para no instante do encontro; o resto do quadro não acontece.
       setPause(game.clock, "combate", true);
       game.clock.pending = Math.max(0, before + at - done * TICK);

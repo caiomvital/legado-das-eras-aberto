@@ -1,7 +1,9 @@
 import { defineConfig } from "vitest/config";
+import { offline } from "./ferramentas/sem-internet.mjs";
 
 export default defineConfig({
   base: "./",
+  plugins: [offline()],
   // Porta fixa: o save local de marcos futuros depende do mesmo endereço.
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },

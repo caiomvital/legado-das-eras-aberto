@@ -91,7 +91,7 @@ describe("roça viva", () => {
   it("a ficha conta os canteiros", () => {
     const s = setup();
     const rows = Object.fromEntries(placeReport(s.data, s.state, s.game.world, "roca").rows);
-    expect(rows["Plantação"]).toMatch(/^12 canteiros: 3 no ponto/);
+    expect(rows["Plantação"]).toMatch(/^16 canteiros: 4 no ponto/);
     expect(rows["Crescimento"]).toBe("bom");
   });
 });

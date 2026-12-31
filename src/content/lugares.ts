@@ -12,7 +12,9 @@ export type Service =
   | "saida" | "mercado" | "sede" | "cartografo" | "guilda" | "estaleiro" | "taberna"
   | "cais" | "ruina" | "carga" | "marco"
   /** Porta para outro mapa (`to`), saída para o mapa-múndi, artesão que troca, descanso e loja comum. */
-  | "passagem" | "mundi" | "troca" | "descanso" | "loja";
+  | "passagem" | "mundi" | "troca" | "descanso" | "loja"
+  /** Pedra da prova de uma ruína. */
+  | "prova";
 
 export interface Area { x: number; z: number; w: number; d: number }
 
@@ -38,7 +40,7 @@ export interface House extends Area { floors: 1 | 2; style: HouseStyle; door: "e
 
 export type ThingKind =
   | "poco" | "banca" | "caixote" | "barril" | "muro" | "coluna" | "entulho" | "altar"
-  | "palmeira" | "navio" | "pier" | "portico" | "estandarte" | "lampiao" | "marco";
+  | "palmeira" | "navio" | "pier" | "portico" | "estandarte" | "lampiao" | "marco" | "prova";
 export interface Thing extends Area { kind: ThingKind }
 
 export interface Person {

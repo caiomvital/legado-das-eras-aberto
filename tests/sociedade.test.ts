@@ -103,17 +103,20 @@ describe("vida da vila", () => {
     s.society.goals = Object.fromEntries(s.data.workers.map((w) => [w.id, { kind: "juntar" as const, since: 1, target: 99999 }]));
     s.society.day = 0;
     s.society.bad["restaurante"] = 7;
-    s.until(18);
-    s.drain("restaurante", 0);
-    s.drain("olivia", 0);
-    s.until(20);
+    // Sem um tostão até o fechamento do dia, mesmo que entre freguês no jantar.
+    const broke = () => {
+      s.until(18);
+      const end = s.game.world.tick + TICKS_PER_DAY / 12;
+      while (s.game.world.tick < end) {
+        for (const id of ["restaurante", "olivia"]) if (balanceOf(s.state.money, id)) s.drain(id, 0);
+        s.step();
+      }
+    };
+    broke();
     // Primeiro a placa de venda; no dia seguinte, as portas fechadas.
     expect(s.society.sale["restaurante"]).toBeDefined();
     s.society.loans = [];
-    s.until(18);
-    s.drain("restaurante", 0);
-    s.drain("olivia", 0);
-    s.until(20);
+    broke();
     expect(isClosed(s.state, "restaurante")).toBe(true);
     expect(buyPlace(s.context, s.state, s.game.world, "restaurante", HERO_ACCOUNT)).toMatch(/Faltam moedas/);
     emit(s.state.money, 1, HERO_ACCOUNT, 200, "teste");

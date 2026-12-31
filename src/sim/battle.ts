@@ -4,9 +4,10 @@
  * resolve uma rodada inteira, na ordem da velocidade.
  */
 import { BESTIARY, creaturesOf } from "../content/bestiario";
-import { ARTS, COMBAT, HEAL_SHARE, SKILLS, STARTER_GEAR, STEAL, type Art, type Skill } from "../content/combate";
+import { ARTS, COMBAT, HEAL_SHARE, MAGIC, SKILLS, STARTER_GEAR, STEAL, type Art, type Skill } from "../content/combate";
 import type { Biome, Creature, Element, Move } from "../content/criaturas";
 import { ITEMS, type AdventureItem } from "../content/itens";
+import { mastery } from "./deeds";
 import type { Ally } from "./dungeon";
 import { gain, has, lose, noArts, type Realm } from "./realm";
 import { nextRandom, type Rng } from "./rng";
@@ -61,6 +62,7 @@ export interface BattleReward {
 
 export interface Battle {
   biome: Biome;
+  night?: true;
   round: number;
   /** Sobe a cada ação aceita. */
   serial: number;
@@ -74,11 +76,18 @@ export interface Battle {
     breath: number; maxBreath: number;
     guarding: boolean; poison: number; stunned: boolean; steady: number;
     invincible: boolean;
+    /** Rodadas com metade do dano. */
+    shield: number;
+    /** Vida no começo de cada rodada. */
+    past: number[];
   };
   allies: Ally[];
   foes: Foe[];
   echo: boolean;
   echoed: boolean;
+  /** Magias das ruínas: as que se sabe e as já usadas nesta luta. */
+  magics: string[];
+  cast: string[];
   calls: number;
   fleeTries: number;
   /** Ids das criaturas vencidas. */
@@ -104,6 +113,7 @@ export interface BattleOptions {
   biome?: Biome; echo?: boolean;
   /** Fôlego a mais ou a menos no começo, por coragem ou medo. */
   nerve?: number;
+  night?: boolean;
 }
 
 // ---------- equipamento e prática ----------
@@ -125,8 +135,8 @@ export function gearBonus(realm: Realm): GearBonus {
   const charm = itemOf(realm.gear.amuleto);
   const value = (effect: AdventureItem["effect"]) => (charm?.effect === effect ? charm?.power ?? 0 : 0);
   return {
-    power: itemOf(realm.gear.arma)?.power ?? 0,
-    armor: itemOf(realm.gear.armadura)?.power ?? 0,
+    power: (itemOf(realm.gear.arma)?.power ?? 0) + mastery(realm, realm.gear.arma),
+    armor: (itemOf(realm.gear.armadura)?.power ?? 0) + mastery(realm, realm.gear.armadura),
     speed: value("agilidade"),
     luck: value("sorte") / 100,
     antidote: charm?.effect === "veneno",
@@ -190,15 +200,21 @@ export function practiceArts(realm: Realm, amount: number, used: Record<Art, num
 }
 
 /** Habilidades que o herói conhece nesta luta. */
-export const skillsOf = (battle: Battle): Skill[] => SKILLS.filter((s) => (s.magic ? battle.echo : s.rank <= battle.hero.technique));
+export const skillsOf = (battle: Battle): Skill[] => SKILLS.filter((s) => (s.magic ? (s.id === "eco" ? battle.echo : battle.magics.includes(s.id)) : s.rank <= battle.hero.technique));
 
 /** Motivo pelo qual a habilidade não pode ser usada agora. */
 export function skillBlock(battle: Battle, skill: Skill): string | null {
-  if (skill.magic && battle.echoed) return "O eco só responde uma vez por luta";
+  if (skill.id === "eco" && battle.echoed) return "O eco só responde uma vez por luta";
+  if (battle.cast.includes(skill.id)) return "Só responde uma vez por luta";
+  if (skill.toll && battle.hero.hp <= Math.ceil(battle.hero.maxHp * skill.toll)) return "Falta vida para pagar";
+  if (skill.effect === "lembrar" && remembered(battle) <= battle.hero.hp) return "Não há vida a lembrar";
   if (battle.hero.breath < skill.cost) return "Falta fôlego";
   if (skill.effect === "curar" && battle.hero.hp >= battle.hero.maxHp && !battle.hero.poison) return "A vida já está cheia";
   return null;
 }
+
+/** A vida de duas rodadas atrás, ou a do começo. */
+const remembered = ({ hero }: Battle): number => hero.past[Math.max(0, hero.past.length - MAGIC.back)] ?? hero.hp;
 
 // ---------- luta ----------
 
@@ -231,15 +247,15 @@ export function startBattle(realm: Realm, hero: BattleHero, allies: Ally[], grou
     return newFoe(c, repeated(c) ? `${c.name} ${"ABCD"[n - 1]}` : c.name);
   });
   const battle: Battle = {
-    biome: opts.biome ?? crowd[0]!.biomes[0]!, round: 1, serial: 0, boss: crowd.some((c) => c.rank === "chefe"),
+    biome: opts.biome ?? crowd[0]!.biomes[0]!, ...(opts.night && { night: true as const }), round: 1, serial: 0, boss: crowd.some((c) => c.rank === "chefe"),
     hero: {
       hp: Math.min(hero.maxHp, Math.max(1, hero.hp)), maxHp: hero.maxHp, technique: ranks.tecnica,
       power: might(ranks.golpe), craft: might(ranks.tecnica),
       armor: gear.armor, speed: COMBAT.speed + gear.speed, luck: gear.luck, antidote: gear.antidote,
-      breath: Math.max(1, Math.min(maxBreath + 1, maxBreath + (opts.nerve ?? 0))), maxBreath, guarding: false, poison: 0, stunned: false, steady: 0, invincible: !!realm.invincible,
+      breath: Math.max(1, Math.min(maxBreath + 1, maxBreath + (opts.nerve ?? 0))), maxBreath, guarding: false, poison: 0, stunned: false, steady: 0, invincible: !!realm.invincible, shield: 0, past: [],
     },
     allies: allies.slice(0, COMBAT.maxAllies).map((a) => ({ id: a.id, name: a.name, hit: [...a.hit] })),
-    foes, echo: !!opts.echo, echoed: false, calls: 0, fleeTries: 0, fallen: [], xp: 0, used: noArts(), loot: {}, stolen: {}, cures: [],
+    foes, echo: !!opts.echo, echoed: false, magics: SKILLS.filter((s) => realm.flags[`magia:${s.id}`]).map((s) => s.id), cast: [], calls: 0, fleeTries: 0, fallen: [], xp: 0, used: noArts(), loot: {}, stolen: {}, cures: [],
     log: [crowd.length > 1 ? `${crowd.length} criaturas aparecem!` : `${crowd[0]!.name} aparece!`], events: [], outcome: null,
   };
   refreshCures(battle, realm);
@@ -287,11 +303,11 @@ function heal(battle: Battle, amount: number, label: string): void {
   tell(battle, { actor: HERO, target: HERO, amount: healed, heal: true, text: `${label}: recupera ${healed} de vida.` });
 }
 
-function steal(battle: Battle, realm: Realm, n: number): void {
+function steal(battle: Battle, realm: Realm, n: number, sure = false): void {
   const foe = battle.foes[n]!;
   const drops = [...foe.creature.drops].sort((a, b) => a.chance - b.chance);
   const got = foe.robbed ? undefined : drops.find((d) =>
-    chance(realm.rng, Math.min(STEAL.max, d.chance * (STEAL.easy[d.item] ?? STEAL.ease) * (1 + battle.hero.luck))));
+    sure || chance(realm.rng, Math.min(STEAL.max, d.chance * (STEAL.easy[d.item] ?? STEAL.ease) * (1 + battle.hero.luck))));
   if (!got) return tell(battle, { actor: HERO, text: foe.robbed ? `${foe.name} não tem mais nada.` : "A mão volta vazia." });
   foe.robbed = true;
   gain(realm, got.item);
@@ -303,7 +319,21 @@ function useSkill(battle: Battle, realm: Realm, skill: Skill, target: number): v
   const { hero } = battle;
   const { rng } = realm;
   hero.breath -= skill.cost;
-  if (skill.magic) battle.echoed = true;
+  if (skill.id === "eco") battle.echoed = true;
+  else if (skill.magic) battle.cast.push(skill.id);
+  if (skill.toll && !hero.invincible) {
+    const paid = Math.ceil(hero.maxHp * skill.toll);
+    hero.hp -= paid;
+    tell(battle, { actor: HERO, target: HERO, amount: paid, text: `${skill.name} cobra ${paid} de vida.` });
+  }
+  if (skill.effect === "lembrar") return heal(battle, Math.max(0, remembered(battle) - hero.hp), skill.name);
+  if (skill.effect === "avos") {
+    heal(battle, Math.round(hero.maxHp * MAGIC.avos), skill.name);
+    battle.allies.forEach((_, n) => { if (!battle.outcome) allyTurn(battle, rng, n, target); });
+    return;
+  }
+  if (skill.effect === "jura") hero.shield = MAGIC.shield;
+  if (skill.effect === "ouro") steal(battle, realm, target, true);
   if (skill.effect === "curar") return heal(battle, Math.round(hero.maxHp * HEAL_SHARE), skill.name);
   for (const n of skill.target === "todos" ? alive(battle) : [target]) {
     const foe = battle.foes[n]!;
@@ -405,8 +435,8 @@ function foeTurn(battle: Battle, rng: Rng, n: number): void {
   if (move.power > 0) {
     const cover = Math.floor(nextRandom(rng) / COMBAT.cover);
     if (cover < battle.allies.length) return tell(battle, { actor, target: `aliado${cover}`, text: `${label}. ${battle.allies[cover]!.name} segura o golpe.` });
-    const blow = Math.max(1, Math.round(roll(rng, foe.creature.damage) * move.power) - hero.armor);
-    dealt = hero.invincible ? 0 : Math.min(hero.hp, hero.guarding ? Math.ceil(blow * COMBAT.defend) : blow);
+    const blow = Math.max(1, Math.round(roll(rng, foe.creature.damage) * move.power * (battle.night && COMBAT.night.bodies.includes(foe.creature.body) ? COMBAT.night.power : 1)) - hero.armor);
+    dealt = hero.invincible ? 0 : Math.min(hero.hp, hero.guarding || hero.shield ? Math.ceil(blow * COMBAT.defend) : blow);
     hero.hp -= dealt;
     tell(battle, { actor, target: HERO, amount: dealt, text: `${label}: ${hero.invincible ? "você nem sente" : `${dealt} de dano`}.` });
     if (hero.hp <= 0) {
@@ -451,6 +481,7 @@ function endRound(battle: Battle, rng: Rng): void {
     hurtFoe(battle, rng, n, amount);
   }
   if (hero.steady) hero.steady--;
+  if (hero.shield) hero.shield--;
   if (hero.poison && !battle.outcome) {
     hero.poison--;
     const amount = hero.invincible ? 0 : Math.min(hero.hp - 1, Math.max(1, Math.round(hero.maxHp * poison.hero)));
@@ -464,6 +495,7 @@ function endRound(battle: Battle, rng: Rng): void {
 function playRound(battle: Battle, realm: Realm, action: BattleAction | null): void {
   const { hero } = battle;
   const { rng } = realm;
+  const { hp } = hero;
   // Defender vale desde o começo da rodada, mesmo contra quem é mais rápido.
   hero.guarding = action?.kind === "defender" && !hero.stunned;
   const focus = action && "target" in action ? action.target : undefined;
@@ -483,6 +515,7 @@ function playRound(battle: Battle, realm: Realm, action: BattleAction | null): v
     if (turn.rank >= 10 && battle.foes[turn.rank - 10] !== present[turn.rank - 10]) continue;
     turn.go();
   }
+  hero.past.push(hp);
   if (!battle.outcome) endRound(battle, rng);
 }
 

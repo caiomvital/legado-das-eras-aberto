@@ -6,6 +6,7 @@
 import { bossOf, rollGroup } from "../content/bestiario";
 import { chestsOf, FIELD_RULES, fieldMap, plantsOf, SAFE, type FieldMap, type Find } from "../content/campos";
 import type { Creature } from "../content/criaturas";
+import { ruinOf } from "../content/ruinas";
 import { ITEMS } from "../content/itens";
 import { MAP_SIZE } from "../content/vila";
 import { dangerOf, gearBonus } from "./battle";
@@ -13,6 +14,7 @@ import type { Point } from "./grid";
 import { nodeById } from "./mundi";
 import { gain, type Realm } from "./realm";
 import { nextRandom } from "./rng";
+import { trialDone } from "./trials";
 
 /** Milésimos de célula: a distância é guardada em inteiros. */
 const UNIT = 1000;
@@ -23,7 +25,9 @@ const LEAP = 2;
 const fieldOf = (id: string): FieldMap | undefined => fieldMap(fieldMap(id)?.field ?? "");
 const stateOf = (realm: Realm, field: string) => (realm.fields[field] ??= { wins: 0, conquered: false });
 
-export const winsNeeded = (id: string): number => FIELD_RULES.wins[fieldOf(id)!.biome];
+export const winsNeeded = (id: string): number => (fieldOf(id)!.ruin ? 0 : FIELD_RULES.wins[fieldOf(id)!.biome]);
+/** O chefe do bioma ou quem guarda a ruína. */
+const masterOf = (map: FieldMap): Creature => ruinOf(map.ruin)?.guardian ?? bossOf(map.biome);
 export const fieldLevel = (mapId: string): number => nodeById(fieldOf(mapId)!.field)!.level! + (fieldMap(mapId)!.deep ? FIELD_RULES.deeper : 0);
 
 export interface StepOptions {
@@ -73,9 +77,10 @@ export interface FieldWin {
 /** O chefe à espera neste mapa, se já apareceu e ainda não foi vencido. */
 export function bossSpot(realm: Realm, mapId: string): { at: Point; creature: Creature } | null {
   const map = fieldMap(mapId);
-  const state = map && realm.fields[map.field];
-  if (!map?.boss || !state || state.conquered || state.wins < winsNeeded(mapId)) return null;
-  return { at: { ...map.boss }, creature: bossOf(map.biome) };
+  if (!map?.boss) return null;
+  const state = realm.fields[map.field] ?? { wins: 0, conquered: false };
+  if (state.conquered || state.wins < winsNeeded(mapId)) return null;
+  return { at: { ...map.boss }, creature: masterOf(map) };
 }
 
 /** Anota uma vitória. `boss` diz que o vencido foi o chefe, e só vale se ele já tinha aparecido. */
@@ -145,13 +150,13 @@ export function fieldCard(realm: Realm, fieldId: string): [string, string][] {
   const map = fieldOf(fieldId);
   if (!map) return [];
   const { wins, conquered } = realm.fields[map.field] ?? { wins: 0, conquered: false };
-  const needed = winsNeeded(map.field), left = needed - wins, boss = bossOf(map.biome).name;
+  const needed = winsNeeded(map.field), left = needed - wins, boss = masterOf(map).name;
   const chests = [...chestsOf(map.field), ...chestsOf(`${map.field}_2`)];
   return [
-    ["Campo", nodeById(map.field)!.name],
+    [map.ruin ? "Ruína" : "Campo", nodeById(map.field)!.name],
     ["Perigo", dangerOf(realm, fieldLevel(map.field))],
-    ["Vitórias", conquered ? String(wins) : `${Math.min(wins, needed)} de ${needed}`],
-    ["Falta", conquered ? "Nada. A passagem está livre." : left > 0 ? `${left === 1 ? "Mais 1 vitória" : `Mais ${left} vitórias`} para o chefe aparecer.` : `Vencer ${boss}, no fundo do campo.`],
+    ["Vitórias", conquered || !needed ? String(wins) : `${Math.min(wins, needed)} de ${needed}`],
+    ["Falta", conquered ? map.ruin ? "Nada. O lugar está em paz." : "Nada. A passagem está livre." : left > 0 ? `${left === 1 ? "Mais 1 vitória" : `Mais ${left} vitórias`} para o chefe aparecer.` : map.ruin && !trialDone(realm, map.ruin) ? "Passar pela prova que fecha o fundo." : `Vencer ${boss}, no fundo.`],
     ["Baús", `${chests.filter((c) => realm.flags[c.id]).length} de ${chests.length}`],
     ...(conquered ? [["Encontros", realm.flags[`calma:${map.field}`] ? "Desligados" : "Poucos"] as [string, string]] : []),
   ];

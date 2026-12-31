@@ -44,6 +44,8 @@ export interface FrameView {
   shops: ShopLook[];
   /** Outra figura mostrada em silhueta quando encoberta, além do foco. */
   reveal: string | null;
+  /** Prédio de telhado aberto. */
+  opened?: string | null;
   /** Item de missão visível no chão. */
   item: { id: string; position: Point } | null;
   /** Sinal de pedido sobre uma pessoa. */
@@ -68,7 +70,6 @@ export class VillageScene {
   zoom = 1;
   following = true;
   private readonly quarters = new THREE.Group();
-  private framing: { zoom: number; following: boolean; target: THREE.Vector3 } | null = null;
   private item: THREE.Object3D | null = null;
   private readonly signs = new Map<string, THREE.Object3D>();
   private yaw = BASE_YAW;
@@ -175,21 +176,6 @@ export class VillageScene {
   setZoom(zoom: number): void {
     this.zoom = clampZoom(zoom);
     this.resize();
-  }
-
-  /** Enquadra um ponto, guardando a câmera anterior; null a devolve. */
-  frameOn(point: Point | null, zoom = 2.2): void {
-    if (point) {
-      this.framing ??= { zoom: this.zoom, following: this.following, target: this.target.clone() };
-      this.following = false;
-      this.target.set(point.x, 0, point.z);
-      this.setZoom(zoom);
-    } else if (this.framing) {
-      this.following = this.framing.following;
-      this.target.copy(this.framing.target);
-      this.setZoom(this.framing.zoom);
-      this.framing = null;
-    }
   }
 
   recenter(): void {
@@ -357,6 +343,7 @@ export class VillageScene {
     if (this.region === "vau") this.valley.setBeasts?.(frame.beasts.map((b) => ({ ...b, x: b.x - REGIONS.vau.x0 })), seconds);
     if (this.region === "cedro") this.environment.setBeasts?.(frame.beasts, seconds);
     this.environment.update(seconds);
+    if (this.region === "cedro") this.environment.setOpened?.(frame.opened ?? null);
     if (this.region === "cedro") this.environment.live?.(frame.shops, frame.sites, seconds);
     this.valley.update(seconds);
     this.stage?.update(seconds);

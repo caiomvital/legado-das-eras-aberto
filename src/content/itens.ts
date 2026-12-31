@@ -6,6 +6,7 @@
 import { BARTER_LIST } from "./itens-escambo";
 import { STARTER_GEAR } from "./combate";
 import { VILLAGE_GEAR } from "./compras";
+import { RELICS } from "./reliquias";
 
 export type ItemKind = "material" | "cura" | "arma" | "armadura" | "amuleto";
 
@@ -20,6 +21,8 @@ export interface AdventureItem {
   effect?: "sorte" | "veneno" | "agilidade" | "encontros";
   /** Preço de referência em moedas, onde a moeda vale. */
   value: number;
+  /** O que se conta da peça. */
+  story?: string;
 }
 
 const list: AdventureItem[] = [
@@ -34,8 +37,10 @@ const list: AdventureItem[] = [
   { id: "infusao", name: "Infusão", kind: "cura", tier: 1, power: 12, value: 6 },
   { id: "unguento", name: "Unguento", kind: "cura", tier: 2, power: 25, value: 14 },
   { id: "elixir", name: "Elixir", kind: "cura", tier: 3, power: 60, value: 35 },
+  { id: "curativo", name: "Curativo", kind: "cura", tier: 1, power: 16, value: 6 },
   ...STARTER_GEAR,
   ...VILLAGE_GEAR,
+  ...RELICS,
   ...BARTER_LIST,
 ];
 

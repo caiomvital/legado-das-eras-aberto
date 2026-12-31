@@ -203,7 +203,8 @@ describe("batalha de campo", () => {
   it("cada habilidade faz o que promete, gasta fôlego e respeita o nível", () => {
     expect(SKILLS.length).toBeGreaterThanOrEqual(10);
     expect(new Set(SKILLS.flatMap((s) => s.element ?? [])).size).toBe(6);
-    for (const skill of SKILLS) {
+    // As magias das ruínas têm os seus próprios testes.
+    for (const skill of SKILLS.filter((s) => !s.magic || s.id === "eco")) {
       const young = realmAt(Math.max(1, skill.rank - 1));
       if (skill.rank > 1) expect(act(fight(young, [dummy()], { echo: true }), young, { kind: "habilidade", skill: skill.id }), skill.id).toBeTruthy();
       const realm = realmAt(skill.rank, 5);

@@ -99,7 +99,8 @@ describe("cadeia produtiva", () => {
       data.workers = data.workers.map((w) => ({ ...w, professions: w.id === "rosa" || w.id === "lia" ? ["carregador"] : [] }));
       data.recipes = data.recipes.filter((r) => r.id === "serrar");
     });
-    s.run(1);
+    // O serviço é distribuído a cada cinco passos.
+    s.run(5);
     const job = s.economy.jobs[0]!;
     const distance = (id: string) => {
       const v = s.world.villagers.find((p) => p.id === id)!;
@@ -113,7 +114,7 @@ describe("transporte e obra", () => {
   it("material sai da origem, viaja com o transportador e entra no destino", () => {
     const s = setup(SCENARIOS["m3"], (data) => { noLogging(data); data.workers.forEach((w) => (w.aux = [])); });
     expect(s.order(LOTS[0])).toBeNull();
-    s.run(1);
+    s.run(5);
     const worker = s.economy.jobs.find((j) => j.kind === "transport")!.worker;
     expect(s.economy.stock["serraria"]!["tabua"]).toBe(2);
     expect(available(s.data, s.economy, { kind: "place", id: "serraria" }, "tabua")).toBe(1);

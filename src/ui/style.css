@@ -276,6 +276,46 @@ body {
   padding: 2px 8px;
 }
 
+.retrato {
+  float: left;
+  margin: 0 10px 4px 0;
+  border: 2px solid #2a1620;
+  border-radius: 6px;
+  background: #cfe3b4;
+  image-rendering: pixelated;
+}
+
+.barras {
+  clear: left;
+}
+
+.barra {
+  display: grid;
+  grid-template-columns: 82px 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.barra span {
+  height: 9px;
+  overflow: hidden;
+  border: 2px solid #2a1620;
+  border-radius: 5px;
+  background: #e2d3ac;
+}
+
+.barra i {
+  display: block;
+  height: 100%;
+  background: #5fa848;
+}
+
+.barra.baixa i {
+  background: #d8584c;
+}
+
 /* Rótulo e valor na mesma linha: metade da altura de antes. */
 .linhas {
   display: grid;
@@ -391,8 +431,7 @@ body {
   background: #ffd45a;
 }
 
-.dialogo,
-.combate {
+.dialogo {
   left: 50%;
   bottom: 80px;
   transform: translateX(-50%);
@@ -409,29 +448,8 @@ body {
   gap: 8px;
 }
 
-.lutadores {
-  display: flex;
-  justify-content: space-between;
-  font-size: 18px;
-}
-
-.combate ul {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0;
-  min-height: 3.9em;
-  font-size: 14px;
-}
-
-.fim {
-  margin: 0 0 8px;
-  font-weight: bold;
-}
-
-.em-combate :is(.ficha, .menu, .botoes, .relogio button),
 .em-dialogo :is(.botoes, .ficha, .menu),
-.construindo :is(.menu, .botoes, .situacao),
-.em-combate .salvar {
+.construindo :is(.menu, .botoes, .situacao) {
   display: none !important;
 }
 
@@ -587,29 +605,20 @@ body:not(.toque) .so-toque,
   min-height: 44px;
 }
 
-.toque :is(.dialogo, .combate) {
+.toque .dialogo {
   bottom: 6px;
   width: min(460px, 92%);
   padding: 6px 12px;
   z-index: 4;
 }
 
-.toque .aventura :is(.dialogo, .combate) button {
+.toque .aventura .dialogo button {
   min-height: 40px;
 }
 
 .toque .dialogo p {
   margin: 4px 0 8px;
   font-size: 14px;
-}
-
-.toque .combate ul {
-  margin: 2px 0 6px;
-  font-size: 12px;
-}
-
-.toque .fim {
-  margin-bottom: 4px;
 }
 
 .toque .salvar .painel {
@@ -659,7 +668,7 @@ body:not(.toque) .so-toque,
     max-height: 40%;
   }
 
-  .toque :is(.dialogo, .combate) {
+  .toque .dialogo {
     width: calc(100% - 12px);
   }
 
@@ -689,6 +698,15 @@ canvas.longe { filter: blur(14px) grayscale(0.8) brightness(0.5); }
 
 /* Num lugar distante, não há moradores da vila a escolher nem lote a construir. */
 body.fora :is(.moradores, [data-a="lista"], [data-a="build"]) { display: none; }
+
+.menu .codigo {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+  text-align: center;
+  color: inherit;
+  opacity: 0.75;
+}
 
 /* ---------- minimapa ---------- */
 

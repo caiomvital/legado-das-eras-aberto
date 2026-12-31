@@ -196,3 +196,13 @@ export function person(id: string): CharacterArt {
     },
   };
 }
+
+/** O rosto para a ficha: cabeça e ombros, em tamanho inteiro de pixel. */
+export function drawFace(id: string, canvas: HTMLCanvasElement): boolean {
+  if (!walk.complete || !walk.naturalWidth || !image.complete || !image.naturalWidth) return false;
+  const [x, chin] = people.at.SO[REST] as [number, number], size = 44;
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(drawPerson(id, LOOKS[id] ?? LOOKS["heroi"]!, { back: false, left: true, frame: REST }), x - size / 2, TOP + chin - size + 9, size, size, 0, 0, canvas.width, canvas.height);
+  return true;
+}

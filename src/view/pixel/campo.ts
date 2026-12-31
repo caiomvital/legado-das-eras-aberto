@@ -398,6 +398,21 @@ function planks(map: FieldMap): THREE.InstancedMesh | null {
 }
 
 /** Neve caindo ou luzes do brejo: poucos pontos, só enfeite. */
+/** Cada ruína é o bioma com outra pedra em volta. */
+const STONE: Record<string, { floor: string; tint: string; wall: [side: string, line: string, top: string, speck: string] }> = {
+  ruina_aguas: { floor: "#a8d4d8", tint: "#d0f0f0", wall: ["#4e8a94", "#2a545e", "#386a76", "#62a0a8"] },
+  ruina_ouro: { floor: "#d8c088", tint: "#ffe8b0", wall: ["#b08a3c", "#6a4e1c", "#8a6828", "#e0b850"] },
+  ruina_balanca: { floor: "#b8b0c4", tint: "#d8d0e8", wall: ["#6c6478", "#3a3446", "#4c4458", "#8a8298"] },
+  ruina_sol: { floor: "#f0b878", tint: "#ffe0b0", wall: ["#b8583c", "#6a2c20", "#8c3e2c", "#e08050"] },
+  ruina_inverno: { floor: "#cfe2ff", tint: "#e4f0ff", wall: ["#7fa4cc", "#486890", "#5c80aa", "#b4d4f0"] },
+};
+function moodOf(map: FieldMap): Mood {
+  const base = MOODS[map.biome], stone = STONE[map.ruin ?? ""];
+  if (!stone) return base;
+  const [side, line, top, speck] = stone.wall;
+  return { ...base, margin: 0, floor: stone.floor, tint: stone.tint, wall: { side, line, top, speck, low: 1, high: 1.3 } };
+}
+
 function motes(biome: Biome): { points: THREE.Points; update(seconds: number): void } | null {
   if (biome !== "neve" && biome !== "pantano") return null;
   const snow = biome === "neve", count = snow ? 160 : 26;
@@ -428,7 +443,7 @@ export const isFieldScene = (scene: Environment | null): scene is FieldScene => 
 /** Desenha um campo; qualquer outro lugar segue com o desenho comum. */
 export function fieldScene(map: PlaceMap): Environment {
   if (!isField(map)) return placeScene(map);
-  const mood = MOODS[map.biome], tint = mood.tint ?? "#ffffff";
+  const mood = moodOf(map), tint = mood.tint ?? "#ffffff";
   const artOf = (variant: number) => mood.trees[variant] ?? null;
   const base = placeScene({ ...map, ground: map.ground.map((g) => (g === "road" && mood.road) || g), things: map.things.filter((t) => t.kind !== "marco" && t.kind !== "palmeira"), trees: map.trees.filter((t) => t.variant !== WALL && !artOf(t.variant)) });
   const { object } = base;
@@ -496,7 +511,7 @@ export function fieldScene(map: PlaceMap): Environment {
   const bridge = planks(map);
   if (bridge) object.add(bridge);
 
-  if (map.biome === "caverna") {
+  if (map.biome === "caverna" || map.closed) {
     // Claridade em volta dos lampiões, e o breu da rocha em volta das galerias.
     const glow = map.things.filter((t) => t.kind === "lampiao").flatMap((t) => [3.2, 2.1, 1.1].map((r) => ({ x: t.x + 0.5, y: 0.03 + (3.2 - r) / 100, z: t.z + 0.5, sx: r, sy: 1, sz: r })));
     object.add(copies(disc.clone(), new THREE.MeshBasicMaterial({ color: "#ffc850", transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending }), glow));

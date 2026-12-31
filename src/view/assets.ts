@@ -67,6 +67,8 @@ export interface Environment {
   setRegrowth?(grown: Record<string, number>): void;
   /** Árvore que está levando machadadas agora. */
   setChopping?(cells: string[]): void;
+  /** Abre o telhado de um prédio, ou fecha todos com null. */
+  setOpened?(id: string | null): void;
   setPlots?(plots: PlotLook[]): void;
   setBeasts?(beasts: BeastLook[], worldSeconds: number): void;
   /** Repinta o chão quando um quarteirão muda. */

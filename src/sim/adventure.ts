@@ -180,6 +180,19 @@ export function combatAction(data: AdventureData, state: Adventure, action: Comb
   return null;
 }
 
+/** Traz para cá o que a tela de batalha decidiu: mesma luta, mesmas consequências. */
+export function mirrorDuel(state: Adventure, duel: { foeHp: number; hp: number; bandages: number; outcome: Outcome | null }): void {
+  const fight = state.encounter;
+  if (!fight || fight.outcome) return;
+  fight.creatureHp = duel.foeHp;
+  state.hp = duel.hp;
+  state.bandages = duel.bandages;
+  fight.outcome = duel.outcome;
+  if (duel.outcome !== "vitoria") return;
+  if (fight.foe) state.dungeon!.defeated.push(fight.foe);
+  else state.creatureAlive = false;
+}
+
 /** Fecha um combate decidido e devolve o resultado para quem move o herói. */
 export function endEncounter(data: AdventureData, state: Adventure): Outcome | null {
   const outcome = state.encounter?.outcome ?? null;

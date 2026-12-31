@@ -2,6 +2,8 @@
  * O que é salvo de uma partida, como conferir e como restaurar.
  * Sem navegador: quem grava em disco é src/storage.
  */
+import { teamsError } from "./teams";
+import { quotasValid } from "./quotas";
 import { fieldsValid } from "./crops";
 import { sealNotes } from "../content/arquivo";
 import type { Adventure } from "./adventure";
@@ -12,6 +14,8 @@ import type { Point } from "./grid";
 import type { Hero } from "./hero";
 import { homeError } from "./homestead";
 import { moneyError } from "./money";
+import { crownError } from "./crown";
+import { ordersError } from "./orders";
 import { grovesOf, landError, openFarms, setLand } from "./quarters";
 import type { World } from "./world";
 
@@ -113,6 +117,7 @@ export function validateState(game: Game, state: SaveState): string | null {
       if (!Object.keys(economy.cargo).every((id) => people.includes(id))) return "carga sem dono";
       if (!count(economy.nextId) || !count(economy.harvests)) return "economia inválida";
 
+      if (!quotasValid(economy, places, items)) return "cotas inválidas";
       const land = landError(game.economy.context, economy, accountsOf(data));
       if (land) return land;
       const trees = new Set([...[...data.worksites, ...grovesOf(game.economy.context, economy)].map(treeKey), ...(data.home?.trees ?? []).map((t) => `${t.x},${t.z}`)]);
@@ -213,13 +218,17 @@ export function validateState(game: Game, state: SaveState): string | null {
       if (atlas?.civ && !(count(atlas.civ.day) && finite(atlas.civ.rng) && Array.isArray(atlas.civ.news) && Object.values(atlas.civ.cities).every((c) => count(c.pop) && count(c.food) && count(c.wealth) && !!c.ruler))) return "povos inválidos";
       const { realm } = economy;
       if (realm && !((realm.at === null || typeof realm.at === "string") && finite(realm.rng?.state) && !!realm.arts && [realm.arts.golpe, realm.arts.vigor, realm.arts.tecnica].every(count) && !!realm.gear && Array.isArray(realm.visited)
-        && [realm.bag, realm.seen, realm.flags].every((r) => !!r && Object.values(r).every(count)) && !!realm.fields && Object.values(realm.fields).every((x) => count(x.wins)))) return "aventura inválida";
+        && [realm.bag, realm.seen, realm.flags].every((r) => !!r && Object.values(r).every(count)) && !!realm.fields && Object.values(realm.fields).every((x) => count(x.wins))
+        && Object.values(realm.tales ?? {}).every((t) => count(t.wins) && count(t.day) && Array.isArray(t.foes)))) return "aventura inválida";
       const ship = atlas?.ship;
       if (ship && !(count(ship.hull) && count(ship.food) && Array.isArray(ship.crew) && Object.values(ship.hold).every(count) && Array.isArray(ship.found) && Array.isArray(ship.sold) && (!ship.route || count(ship.route.back)))) return "navio inválido";
       if (atlas?.glut && !Object.values(atlas.glut).every((g) => count(g.units) && count(g.day))) return "mercado inválido";
       const rule = economy.rule;
       if (rule && !(count(rule.since) && count(rule.review) && count(rule.approval) && rule.approval <= 100 && [0, 1, 2].includes(rule.tax) && [0, 1, 2].includes(rule.stipend) && Array.isArray(rule.services))) return "governo inválido";
       if (rule && !((!rule.laws || Array.isArray(rule.laws)) && (!rule.case || people.includes(rule.case.who)) && (!rule.rival || (people.includes(rule.rival.id) && finite(rule.rival.appeal))))) return "governo inválido";
+      if (rule?.steward && !(people.includes(rule.steward.id) && count(rule.steward.since) && typeof rule.steward.careful === "boolean")) return "governo inválido";
+      const broken = teamsError(economy, (id) => id in economy.money.balances) ?? ordersError(economy, people) ?? crownError(economy, people);
+      if (broken) return broken;
       const fed = (m: Economy["meals"][string]) => !!m && count(m.last) && count(m.eaten) && count(m.suppers) && Object.values(m.missed).every(count);
       if (!people.every((id) => fed(economy.meals[id]!))) return "refeições inválidas";
     }

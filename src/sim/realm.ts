@@ -4,6 +4,7 @@
  * antigas continuam valendo sem ele.
  */
 import type { Art } from "../content/combate";
+import type { Tale } from "./deeds";
 import type { Point } from "./grid";
 import type { Rng } from "./rng";
 
@@ -18,6 +19,8 @@ export interface Realm {
   /** Sacola: id do item e quantidade. */
   bag: Record<string, number>;
   gear: Gear;
+  /** História das peças que o herói já usou para vencer. */
+  tales?: Record<string, Tale>;
   /** Prática acumulada em cada habilidade de combate. */
   arts: Record<Art, number>;
   /** Vitórias em cada campo; ao chegar ao necessário, a passagem fica livre. */

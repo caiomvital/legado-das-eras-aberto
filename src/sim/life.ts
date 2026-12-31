@@ -1,12 +1,14 @@
 /** O tempo longo: estações, casais, filhos, velhice e a troca de protagonista. */
 import { nextRandom } from "./rng";
+import { passCrown } from "./crown";
+import { moveMember } from "./orders";
 import { timeOfDay } from "./clock";
 import { HERO_ACCOUNT, siteAccess, tradesOf, type Economy, type EconomyContext } from "./economy";
 import { cabinOf, hasCabin } from "./homestead";
 import { closeLife, isPassing } from "./neighbor";
 import type { Point } from "./grid";
 import { balanceOf, pay } from "./money";
-import { growUp, passAway, related, remember, yearsOf, bornOf } from "./family";
+import { growUp, newcomer, passAway, related, remember, yearsOf, bornOf } from "./family";
 import { ageOf, attribute, createPerson } from "./person";
 import { freshName, nameIn } from "./names";
 import { newRealm, noArts } from "./realm";
@@ -87,6 +89,15 @@ export function tickLife(ctx: EconomyContext, state: Economy, world: World): voi
     const rest = single.filter((v) => v !== a && !related(state, a.id, v.id));
     if (rest.length) couples.push({ a: a.id, b: rest[Math.floor(nextRandom(rng) * rest.length)]!.id, day });
   }
+  // No povoado, poucos e vizinhos, quem se conhece acaba junto.
+  const near = single.filter((v) => ctx.data.settlers?.includes(v.id) && !couples.some((c) => c.a === v.id || c.b === v.id));
+  if (state.society && near.length > 1 && nextRandom(rng) < rules.coupleChance) {
+    const a = near[Math.floor(nextRandom(rng) * near.length)]!, b = near.filter((v) => v !== a && !related(state, a.id, v.id))[0];
+    if (b) {
+      couples.push({ a: a.id, b: b.id, day });
+      say(`${called(a.id)} e ${called(b.id)} agora formam um casal no Vau.`, [a.id, b.id]);
+    }
+  }
   // Nem todo par dura.
   const parted = couples.filter((c) => nextRandom(rng) < rules.partChance * (bondOf(state, c.a, c.b) < 0 ? 20 : 1));
   for (const c of parted) say(`${called(c.a)} e ${called(c.b)} se separaram.`, [c.a, c.b]);
@@ -104,7 +115,11 @@ export function tickLife(ctx: EconomyContext, state: Economy, world: World): voi
   }
   if (ctx.data.person) {
     growUp(ctx, state, world, rng);
-    const mortal = (id: string) => !ctx.data.settlers?.includes(id) && (rules.ages[id] !== undefined || rules.youths.includes(id) || rules.veterans.includes(id));
+    // Quem foi dos primeiros do Vau e se foi deixa a cabana para outro.
+    for (const v of world.villagers) {
+      if (v.away && state.gone?.includes(v.id) && ctx.data.settlers?.includes(v.id) && !ctx.data.families?.includes(v.id)) newcomer(ctx, state, world, v, ctx.grid.road!.ends[1]);
+    }
+    const mortal = (id: string) => (rules.ages[id] !== undefined || rules.youths.includes(id) || rules.veterans.includes(id));
     const busy = (id: string) => state.jobs.some((j) => j.worker === id) || Object.keys(state.cargo[id] ?? {}).length > 0;
     for (const v of world.villagers) {
       if (v.away || v.travel || !mortal(v.id) || rules.keep.includes(v.id) || age(v.id) < rules.oldAge) continue;
@@ -150,8 +165,12 @@ export function becomeSomeone(ctx: EconomyContext, state: Economy, world: World,
   if (!heirs(ctx, state, world).includes(id)) return null;
   const slot = nextSlot(ctx, world) ?? "";
   const old = state.person!;
-  // O cargo é de quem foi eleito.
+  // O cargo é de quem foi eleito; o reino fica com quem o governava, ou com quem o herdeiro deixa no lugar.
   delete state.rule;
+  moveMember(state, HERO_ACCOUNT, old.dead ? null : slot);
+  moveMember(state, id, HERO_ACCOUNT);
+  if (old.dead) passCrown(ctx, state, world);
+  else if (state.crown?.ruler === HERO_ACCOUNT) state.crown.ruler = slot;
   const chosen = world.villagers.find((v) => v.id === id)!;
   const { day } = timeOfDay(world.tick);
   const at = { x: chosen.x, z: chosen.z };
@@ -248,6 +267,8 @@ export function startAgain(ctx: EconomyContext, state: Economy, world: World): P
   pay(state.money, day, HERO_ACCOUNT, treasury, balanceOf(state.money, HERO_ACCOUNT), "herança");
   for (const [place, owner] of Object.entries(state.owners)) if (owner === HERO_ACCOUNT) state.owners[place] = treasury;
   delete state.rule;
+  moveMember(state, HERO_ACCOUNT, null);
+  passCrown(ctx, state, world);
   remember(state, HERO_ACCOUNT, old.name);
   for (const child of state.children ?? []) if (child.slot === HERO_ACCOUNT) {
     delete child.slot;

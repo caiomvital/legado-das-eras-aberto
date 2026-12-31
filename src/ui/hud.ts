@@ -23,8 +23,11 @@ export interface HudActions {
   worldMap(): void;
   /** Botão próprio da ficha aberta. */
   act(id: string): void;
+  /** Desenha o rosto de alguém; false se o desenho ainda não carregou. */
+  portrait(id: string, canvas: HTMLCanvasElement): boolean;
   exitMode(): void;
   fullscreen(): void;
+  sound(): void;
 }
 
 export interface HudState {
@@ -41,7 +44,7 @@ export interface HudState {
   paused: boolean;
   speed: Speed;
   zoom: number;
-  card: { id: string; title: string; subtitle: string; rows: [string, string][]; follow: boolean; cancel: boolean; brief?: string[]; actions?: { id: string; label: string; icon?: string }[] } | null;
+  card: { id: string; title: string; subtitle: string; rows: [string, string][]; follow: boolean; cancel: boolean; brief?: string[]; /** De quem é o retrato. */ face?: string; bars?: [label: string, percent: number][]; actions?: { id: string; label: string; icon?: string }[] } | null;
   /** Modo de construção: instrução e motivo de recusa do lote. */
   building: { text: string; error: string | null } | null;
   contemplating: boolean;
@@ -65,7 +68,9 @@ export function createHud(root: HTMLElement, people: (Person & { color: string }
       <div class="placa obra" hidden><b></b><span></span><button data-a="exitMode" class="so-toque">Cancelar</button></div>
       <section class="placa ficha" hidden>
         <button data-a="fechar" class="fechar" title="Fechar (Esc)" aria-label="Fechar">✕</button>
+        <canvas class="retrato" width="44" height="44" hidden></canvas>
         <b class="nome"></b> <span class="funcao"></span>
+        <div class="barras"></div>
         <dl class="linhas"></dl>
         <div class="acoes"></div>
         <div class="extras">
@@ -87,6 +92,7 @@ export function createHud(root: HTMLElement, people: (Person & { color: string }
           ${item("open", "▤", "Salvar", "")}
           ${item("minimap", "◈", "Minimapa", "N")}
           ${item("fullscreen", "⛶", "Tela cheia", "", "so-toque")}
+          ${item("sound", "♪", "Som", "")}
           ${item("help", "?", "Teclas", "", "so-mouse")}
         </div>
         <div class="camera" role="group" aria-label="Câmera">
@@ -96,6 +102,7 @@ export function createHud(root: HTMLElement, people: (Person & { color: string }
           <button data-a="zoomIn" title="Aproximar" aria-label="Aproximar">+</button>
         </div>
         <div class="ajuda" hidden><b>WASD</b> ou <b>clique</b> andar · <b>E</b> interagir · <b>arraste</b> câmera · <b>roda</b> zoom · <b>P</b> pausa · <b>1 2 4 8 6</b> velocidade · <b>G</b> salvar</div>
+        <a class="codigo" href="https://github.com/caiomvital/legado-das-eras-aberto" target="_blank" rel="noopener">Código-fonte (AGPL-3.0)</a>
         <nav class="moradores" aria-label="Moradores" hidden>
           ${people.map((p) => `<button data-id="${p.id}" style="--cor:${p.color}"><i></i>${p.name} <small>${p.role}</small></button>`).join("")}
         </nav>
@@ -165,6 +172,7 @@ export function createHud(root: HTMLElement, people: (Person & { color: string }
     if (box.height && own.right > box.left && own.top < box.bottom + 6) hint.style.top = `${Math.ceil(box.bottom + 6)}px`;
   };
   let shownCard = "";
+  let shownFace = "", shownBars = "";
 
   return {
     /** Fecha o menu; diz se ele estava aberto. */
@@ -234,6 +242,26 @@ export function createHud(root: HTMLElement, people: (Person & { color: string }
         more.setAttribute("aria-expanded", String(expanded));
         get(".nome").textContent = state.card.title;
         get(".funcao").textContent = state.card.subtitle === state.card.title ? "" : state.card.subtitle;
+        const { face = "", bars = [] } = state.card;
+        const canvas = get<HTMLCanvasElement>(".retrato");
+        if (face !== shownFace) {
+          canvas.getContext("2d")!.clearRect(0, 0, canvas.width, canvas.height);
+          shownFace = face && actions.portrait(face, canvas) ? face : "";
+        }
+        canvas.hidden = !shownFace;
+        const barsKey = JSON.stringify(bars);
+        if (barsKey !== shownBars) {
+          shownBars = barsKey;
+          get(".barras").replaceChildren(...bars.map(([label, percent]) => {
+            const line = document.createElement("div"), fill = document.createElement("i");
+            line.className = percent < 30 ? "barra baixa" : "barra";
+            line.title = `${label}: ${percent}%`;
+            fill.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+            line.append(label, document.createElement("span"));
+            line.lastElementChild!.append(fill);
+            return line;
+          }));
+        }
         get(".linhas").replaceChildren(
           ...rows.flatMap(([label, value]) => {
             const term = document.createElement("dt");

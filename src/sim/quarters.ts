@@ -8,6 +8,7 @@ import { newField } from "./crops";
 import { INVESTMENT } from "./finance";
 import { funds, occupy, priceOf, treeKey, tradesOf, type Economy, type EconomyContext, type Site, type Worksite } from "./economy";
 import { note } from "./knowledge";
+import { newcomer } from "./family";
 import { nameIn } from "./names";
 import { emit, pay } from "./money";
 import { setBlocked, sideOf, type Grid, type Point } from "./grid";
@@ -81,7 +82,7 @@ export function openError(ctx: EconomyContext, state: Economy, id: string): stri
 }
 
 /** Por que o destino não serve agora, ou null. O equilíbrio impede uma cidade só de casas. */
-export function useError(ctx: EconomyContext, state: Economy, id: string, use: string): string | null {
+export function useError(ctx: EconomyContext, state: Economy, id: string, use: string, payer: string = "heroi"): string | null {
   const land = ctx.data.land!;
   const rule = land.uses.find((u) => u.id === use);
   if (!rule) return "Destino desconhecido";
@@ -91,13 +92,13 @@ export function useError(ctx: EconomyContext, state: Economy, id: string, use: s
   if (rule.after && have(use) > have(rule.after)) return `Antes, abra mais um de ${name(rule.after)}`;
   if (rule.others && (state.quarters?.length ?? 0) < rule.others) return `Vem depois de ${rule.others} quarteirões`;
   const cost = quarterCost(ctx, id, use);
-  return funds(ctx.data, state, "heroi") < cost ? `Faltam moedas: os salários somam ${cost}` : null;
+  return funds(ctx.data, state, payer) < cost ? `Faltam moedas: os salários somam ${cost}` : null;
 }
 
-export function markQuarter(ctx: EconomyContext, state: Economy, world: World, id: string, use: string): string | null {
-  const error = openError(ctx, state, id) ?? useError(ctx, state, id, use);
+export function markQuarter(ctx: EconomyContext, state: Economy, world: World, id: string, use: string, payer: string = "heroi"): string | null {
+  const error = openError(ctx, state, id) ?? useError(ctx, state, id, use, payer);
   if (error) return error;
-  (state.quarters ??= []).push({ id, use, phase: "derrubar", payer: "heroi", since: timeOfDay(world.tick).day });
+  (state.quarters ??= []).push({ id, use, phase: "derrubar", payer, since: timeOfDay(world.tick).day });
   return null;
 }
 
@@ -187,22 +188,22 @@ const planCost = (ctx: EconomyContext, id: string): number => {
 };
 export const houseCost = (ctx: EconomyContext) => planCost(ctx, ctx.data.land!.house);
 /** Por que não dá para erguer mais uma casa aqui, ou null. */
-export function houseError(ctx: EconomyContext, state: Economy, id: string): string | null {
+export function houseError(ctx: EconomyContext, state: Economy, id: string, payer: string = "heroi"): string | null {
   const land = ctx.data.land!, open = quarterState(state, id);
   if (open?.use !== "moradia" || open.phase !== "pronto") return "O terreno ainda não é de casas";
   if (housesIn(ctx, state, id).length >= land.lots.length) return "Não cabe mais casa aqui";
-  return funds(ctx.data, state, "heroi") < houseCost(ctx) ? `Faltam moedas: a casa custa ${houseCost(ctx)}` : null;
+  return funds(ctx.data, state, payer) < houseCost(ctx) ? `Faltam moedas: a casa custa ${houseCost(ctx)}` : null;
 }
 /** Encomenda a próxima casa do quarteirão. `people`: quem não pode ficar preso no lote. */
-export function orderHouse(ctx: EconomyContext, state: Economy, people: Point[], id: string): string | null {
-  const error = houseError(ctx, state, id);
+export function orderHouse(ctx: EconomyContext, state: Economy, people: Point[], id: string, payer: string = "heroi"): string | null {
+  const error = houseError(ctx, state, id, payer);
   if (error) return error;
   const { lots, house } = ctx.data.land!;
-  return raise(ctx, state, people, id, house, lots);
+  return raise(ctx, state, people, id, house, lots, payer);
 }
 
-/** Põe a obra no primeiro lote livre do quarteirão, por conta do herói. */
-function raise(ctx: EconomyContext, state: Economy, people: Point[], id: string, blueprint: string, lots: Point[]): string | null {
+/** Põe a obra no primeiro lote livre do quarteirão. */
+function raise(ctx: EconomyContext, state: Economy, people: Point[], id: string, blueprint: string, lots: Point[], payer: string): string | null {
   const land = ctx.data.land!, q = quarterOf(ctx, id), plan = planOf(ctx, blueprint);
   const taken = new Set(state.sites.filter((s) => !s.quarter && !s.repair).map((s) => `${s.x},${s.z}`));
   const free = lots.map((l) => ({ x: land.x0 + q.x + l.x, z: q.z + l.z })).filter((l) => !taken.has(`${l.x},${l.z}`));
@@ -214,7 +215,7 @@ function raise(ctx: EconomyContext, state: Economy, people: Point[], id: string,
     if (s.quarter !== id || s.state !== "cancelada" || !(over({ x: s.x + 0.5, z: s.z + 0.5 }, lot, 0) || (s.at && over(s.at, lot, 0)))) continue;
     Object.assign(s, { x: land.x0 + q.x + 3, z: q.z + 5, at: { x: land.x0 + q.x + 4.5, z: q.z + 5.5 } });
   }
-  const site: Site = { id: `obra-${state.nextId++}`, blueprint, ...lot, delivered: {}, progress: 0, state: "obra", payer: "heroi" };
+  const site: Site = { id: `obra-${state.nextId++}`, blueprint, ...lot, delivered: {}, progress: 0, state: "obra", payer };
   state.sites.push(site);
   occupy(ctx, site, true);
   return null;
@@ -228,17 +229,17 @@ export const shopIn = (ctx: EconomyContext, state: Economy, id: string): Site | 
 };
 export const shopCost = (ctx: EconomyContext, kind: string) => planCost(ctx, kind) + ctx.data.land!.shopCoins;
 /** Por que não dá para abrir esta oficina aqui, ou null. */
-export function shopError(ctx: EconomyContext, state: Economy, id: string, kind: string): string | null {
+export function shopError(ctx: EconomyContext, state: Economy, id: string, kind: string, payer: string = "heroi"): string | null {
   const land = ctx.data.land!, open = quarterState(state, id);
   if (!land.shops.includes(kind) || open?.use !== "oficios" || open.phase !== "pronto") return "O terreno ainda não é de ofícios";
   if (shopIn(ctx, state, id)) return "Já há uma oficina aqui";
   if (state.sites.some((s) => s.blueprint === kind)) return "O Vau já tem uma";
-  return funds(ctx.data, state, "heroi") < shopCost(ctx, kind) ? `Faltam moedas: custa ${shopCost(ctx, kind)}` : null;
+  return funds(ctx.data, state, payer) < shopCost(ctx, kind) ? `Faltam moedas: custa ${shopCost(ctx, kind)}` : null;
 }
-export const orderShop = (ctx: EconomyContext, state: Economy, people: Point[], id: string, kind: string): string | null =>
-  shopError(ctx, state, id, kind) ?? raise(ctx, state, people, id, kind, [ctx.data.land!.shopLot]);
+export const orderShop = (ctx: EconomyContext, state: Economy, people: Point[], id: string, kind: string, payer: string = "heroi"): string | null =>
+  shopError(ctx, state, id, kind, payer) ?? raise(ctx, state, people, id, kind, [ctx.data.land!.shopLot], payer);
 
-/** Oficina erguida: abre com o caixa posto pelo herói, que é o dono. */
+/** Oficina erguida: abre com o caixa posto por quem pagou, que é o dono: o herói ou o tesouro. */
 export function openShop(ctx: EconomyContext, state: Economy, site: Site, day: number): void {
   const { land } = ctx.data;
   if (!land?.shops.includes(site.blueprint)) return;
@@ -254,11 +255,13 @@ function welcome(ctx: EconomyContext, state: Economy, world: World): void {
   const land = ctx.data.land!, plan = planOf(ctx, land.house);
   for (const site of state.sites) {
     if (site.blueprint !== land.house || site.state !== "pronta" || site.resident) continue;
-    const id = ctx.data.families?.find((f) => !state.sites.some((s) => s.resident === f));
+    const id = ctx.data.families?.find((f) => world.villagers.some((o) => o.id === f && o.away) && !state.sites.some((s) => s.resident === f));
     const v = world.villagers.find((o) => o.id === id);
     if (!id || !v) return;
     site.resident = id;
     const end = ctx.grid.road!.ends[1], { day } = timeOfDay(world.tick);
+    // Se a vaga já foi de alguém que se foi, quem chega é outra pessoa.
+    if (state.gone?.includes(id)) newcomer(ctx, state, world, v, end);
     delete v.away;
     Object.assign(v, { x: end.x, z: end.z, prevX: end.x, prevZ: end.z, home: { x: site.x + 0.5, z: site.z + plan.d + 0.5 } });
     restart(v);

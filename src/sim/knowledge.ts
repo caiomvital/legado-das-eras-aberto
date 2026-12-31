@@ -42,6 +42,7 @@ export function townRows(ctx: EconomyContext, state: Economy): [string, string][
   return [
     ["Prefeito", mayor?.name ?? "ninguém"],
     ["Tesouro do povoado", `${balanceOf(state.money, gov.treasury)} moedas`],
+    ...(state.mayor?.plan ? [["Plano do prefeito", state.mayor.next ?? "decide amanhã cedo"] as [string, string]] : []),
     ["Estrada", `${roadDone(ctx, state)} de ${gov.road.spots.length} trechos`],
     ...(house ? [["Sobrado do prefeito", house.state === "pronta" ? "erguido" : "em obra"] as [string, string]] : []),
   ];

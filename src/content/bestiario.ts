@@ -249,7 +249,7 @@ const field: Record<Biome, Row[]> = {
   ],
 };
 
-function build(row: Row, biome: Biome): Creature {
+export function build(row: Row, biome: Biome): Creature {
   const { build: kind = "normal", also = [], fixed, drops, group, level, rank, ...rest } = row;
   const hero = heroAt(level);
   const type = BALANCE.build[kind];

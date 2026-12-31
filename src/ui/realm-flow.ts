@@ -3,15 +3,19 @@
  * viagens pelo mapa-múndi e batalhas. Andar usa o mesmo passeio dos lugares distantes.
  */
 import { fieldMap } from "../content/campos";
-import { ARTS, type Art } from "../content/combate";
+import { ARTS, SKILLS, type Art } from "../content/combate";
+import { duelCreature } from "../content/duelos";
 import type { Creature } from "../content/criaturas";
 import type { PlaceMap, Spot } from "../content/lugares";
 import { coinlessMap, coinlessName, COIN_STALLS, LODGING } from "../content/escambo";
 import { INNS, itemById, realmMap, realmName, SHOPS } from "../content/reino";
+import { RUINS, ruinOf, TRIAL } from "../content/ruinas";
+import { foeOf, mirrorDuel } from "../sim/adventure";
 import { artisanOf, barterState, choicesOf, choose as answer, deliver, endingOf, favorOf, orderOf, payLodging, promise, promises, rumor, settlePromises, storyStep, trade } from "../sim/barter";
 import { act as play, artValue, equip, finishBattle, startBattle, type Battle } from "../sim/battle";
 import { setPause, TICKS_PER_DAY, timeOfDay } from "../sim/clock";
-import type { Ally } from "../sim/dungeon";
+import { recordDeeds, storyOf } from "../sim/deeds";
+import { relicBonus, type Ally } from "../sim/dungeon";
 import { HERO_ACCOUNT } from "../sim/economy";
 import { bossSpot, fieldCard, findNear, gather, openChest, setCalm, stepField, usedFinds, winField } from "../sim/field";
 import type { Game } from "../sim/game";
@@ -24,6 +28,8 @@ import { ticksUntilMorning } from "../sim/sleep";
 import { injure } from "../sim/survival";
 import { acceptErrand, completeErrand, createTown, errandAt, lineOf, shopOffer, stepTown } from "../sim/town";
 import type { Visit } from "../sim/visit";
+import { claimRuin, cursedDays, keepVow, trialDone, trialView, vowNow } from "../sim/trials";
+import { note } from "../sim/knowledge";
 import { createBarter } from "./barter";
 import { face, nerve, scare, shape } from "../sim/nature";
 import { perish } from "../sim/survival";
@@ -48,6 +54,8 @@ export interface RealmHost {
   /** Põe o herói de volta na vila, no ponto de chegada. */
   home(node: "cedro" | "vau"): void;
   rescue(): void;
+  /** A luta fora dos campos acabou: aplica o desfecho. */
+  duelEnd(): void;
   party(): Ally[];
   echo(): boolean;
   /** Um passo do mundo, para o tempo passar depressa. */
@@ -61,6 +69,7 @@ export interface RealmHost {
 }
 
 const REACH = 1.5;
+const BANDAGE = "curativo";
 
 export function createRealmFlow(host: RealmHost) {
   const { game } = host;
@@ -73,7 +82,7 @@ export function createRealmFlow(host: RealmHost) {
   const itemName = (id: string) => itemById(id)?.name ?? id;
   const maxHp = () => adventure.maxHp ?? 40;
 
-  let battle: { state: Battle; boss: boolean } | null = null;
+  let battle: { state: Battle; boss: boolean; duel?: true } | null = null;
   let passing: { left: number; text: string; then(): void } | null = null;
   /** Aonde o clique mandou: ao chegar, usa. */
   let goal: { spot?: Spot; act?: true } | null = null;
@@ -150,8 +159,11 @@ export function createRealmFlow(host: RealmHost) {
     portrait: host.portrait,
     onAction(action) {
       if (!battle) return;
-      play(battle.state, realm(), action);
+      const refused = play(battle.state, realm(), action);
+      const broken = !refused && keepVow(realm(), action, today().day);
+      if (broken) battle.state.events.push({ actor: "heroi", text: broken });
       if (battle.state.outcome) finishBattle(battle.state, realm());
+      if (battle.duel) mirror(battle.state);
       screen.update(battle.state);
     },
     onEnd() {
@@ -159,8 +171,14 @@ export function createRealmFlow(host: RealmHost) {
       const { state, boss } = battle;
       const reward = state.reward!;
       const r = realm();
+      recordDeeds(r, state, today().day, at() ? nodeById(nodeOfMap(at())!)?.name ?? "terra distante" : host.region() === "cedro" ? "Vila do Cedro" : "Vau das Pedras");
+      const { duel } = battle;
       battle = null;
       screen.update(null);
+      if (duel) {
+        delete r.bag[BANDAGE];
+        return host.duelEnd();
+      }
       setPause(game.clock, "combate", false);
       adventure.maxHp = reward.maxHp;
       adventure.hp = Math.max(1, reward.hp);
@@ -187,14 +205,37 @@ export function createRealmFlow(host: RealmHost) {
         shape(person, "coragem", boss ? 10 : 1);
         const won = winField(r, at()!, boss);
         const name = nodeById(nodeOfMap(at())!)?.name ?? "O campo";
-        if (won?.conquered && boss) host.hint(`${name}: caminho livre! Dá para seguir viagem além daqui.`);
+        const ruin = ruinOf(at());
+        const prize = boss && won?.conquered ? claimRuin(r, at()!) : null;
+        if (prize) converse(prize.name, `${prize.ending} Você aprende ${SKILLS.find((s) => s.id === prize.magic)!.name} e leva ${itemName(prize.relic)}.`, [["Seguir"]]);
+        else if (won?.conquered && boss) host.hint(`${name}: caminho livre! Dá para seguir viagem além daqui.`);
         else if (won?.bossAppeared) host.hint("O dono do lugar apareceu, no fundo do campo.");
         else if (brave) host.hint("Você voltou onde caiu e venceu. O medo daqui passou.");
-        else if (won && !r.fields[nodeOfMap(at())!]?.conquered) host.hint(`Vitórias aqui: ${won.wins} de ${won.needed}.`);
+        else if (won && !ruin && !r.fields[nodeOfMap(at())!]?.conquered) host.hint(`Vitórias aqui: ${won.wins} de ${won.needed}.`);
       }
       host.autosave();
     },
   });
+  /** Bônus do corpo e da peça achada no Vau, iguais em qualquer luta. */
+  const might = () => (adventure.bonus ?? 0) + relicBonus(game.adventure!.data.dungeon!, adventure.dungeon);
+  const night = () => today().hour < 6 || today().hour >= 20;
+  const calm = (biome: string) => nerve(economy().person, biome) - (cursedDays(realm(), today().day) ? TRIAL.curseBreath : 0);
+  const mirror = (state: Battle) => mirrorDuel(adventure, {
+    foeHp: state.foes[0]!.hp, hp: state.outcome === "derrota" ? 0 : state.reward?.hp ?? state.hero.hp, bandages: realm().bag[BANDAGE] ?? 0, outcome: state.outcome,
+  });
+  /** Lobo, sentinelas e Cinzentos: a mesma tela e as mesmas regras dos campos. */
+  const duel = () => {
+    const met = adventure.encounter!, creature = duelCreature(foeOf(game.adventure!.data, met));
+    const r = realm(), biome = creature.biomes[0]!;
+    if (adventure.bandages) r.bag[BANDAGE] = adventure.bandages;
+    else delete r.bag[BANDAGE];
+    const state = startBattle(r, { hp: adventure.hp, maxHp: maxHp(), bonus: might() }, host.party(), [creature], { biome, echo: host.echo(), nerve: calm(biome), night: biome !== "caverna" && night() });
+    // Partida retomada no meio da luta: a criatura segue ferida.
+    state.foes[0]!.hp = met.creatureHp;
+    host.open(null);
+    battle = { boss: false, duel: true, state };
+    screen.update(state);
+  };
   const fight = (group: Creature[], boss = false) => {
     const r = realm();
     const visit = host.visit();
@@ -203,7 +244,7 @@ export function createRealmFlow(host: RealmHost) {
     setPause(game.clock, "combate", true);
     battle = {
       boss,
-      state: startBattle(r, { hp: adventure.hp, maxHp: maxHp(), bonus: adventure.bonus }, host.party(), group, { biome: fieldMap(at()!)?.biome, echo: host.echo(), nerve: nerve(economy().person, fieldMap(at()!)?.biome ?? "") }),
+      state: startBattle(r, { hp: adventure.hp, maxHp: maxHp(), bonus: might() }, host.party(), group, { biome: fieldMap(at()!)?.biome, echo: host.echo(), nerve: calm(fieldMap(at()!)?.biome ?? ""), night: !fieldMap(at()!)?.closed && night() }),
     };
     host.open(null);
     screen.update(battle.state);
@@ -248,6 +289,17 @@ export function createRealmFlow(host: RealmHost) {
   // ---------- o que se faz em cada ponto ----------
   const use = (spot: Spot) => {
     if (spot.service === "troca" && artisanOf(spot.ref ?? "")) return openBarter(spot.ref!);
+    const ruin = ruinOf(at());
+    if (ruin && spot.service === "prova") {
+      const view = trialView(realm(), ruin.id, Number(spot.ref), { hp: adventure.hp, maxHp: maxHp() });
+      return converse(spot.name, view.text, [...view.options.map(({ label, run }): Reply => [label, () => {
+        const { text, cost = 0, back } = run();
+        if (!realm().invincible) adventure.hp = Math.max(1, adventure.hp - cost);
+        if (back) enter(ruin.id, null);
+        return text;
+      }]), [view.options.length ? "Agora não" : "Seguir"]]);
+    }
+    if (ruin && spot.service === "passagem" && at() === ruin.id && !trialDone(realm(), ruin.id)) return host.hint("Uma pedra fecha a passagem. Falta passar pela prova deste lugar.");
     if (spot.service === "passagem" && spot.to) {
       enter(spot.to.map, spot.to.at);
       host.autosave();
@@ -307,6 +359,16 @@ export function createRealmFlow(host: RealmHost) {
     const n = chats.get(id) ?? 0;
     chats.set(id, n + 1);
     const step = coinless ? storyStep(realm()) : null;
+    // Cada povo conta a sua versão das ruínas; nenhuma é a certa.
+    if (n % 6 === (coinless ? 4 : 2)) {
+      const ruin = RUINS[(Math.floor(n / 6) + [...id].reduce((h, c) => h + c.charCodeAt(0), 0)) % RUINS.length]!;
+      const side = coinless ? "coinless" : "coin", heard = `lenda:${ruin.id}:${side}`;
+      if (!realm().flags[heard]) {
+        realm().flags[heard] = 1;
+        note(economy(), game.world.tick, `${person.name} contou: ${ruin.name}`, ruin.legends[side]);
+      }
+      return converse(person.role ? `${person.name}, ${person.role}` : person.name, ruin.legends[side], [["Até mais"]]);
+    }
     const said = !coinless || n % 3 === 0 ? lineOf(person, realm(), n) : n % 3 === 2 && step ? step.hint : rumor(realm());
     converse(person.role ? `${person.name}, ${person.role}` : person.name, said, [["Até mais"]]);
   };
@@ -389,6 +451,10 @@ export function createRealmFlow(host: RealmHost) {
         ["Vida", `${adventure.hp} de ${maxHp()}`],
         ["Combate", (Object.keys(ARTS) as Art[]).map((a) => `${ARTS[a].name} ${artValue(r.arts[a])}`).join(" · ")],
         ...gear,
+        ...Object.values(r.gear).flatMap((id): [string, string][] => { const story = id && storyOf(r, id); return story ? [[itemName(id), story]] : []; }),
+        ...(SKILLS.some((s) => r.flags[`magia:${s.id}`]) ? [["Magias", SKILLS.filter((s) => r.flags[`magia:${s.id}`]).map((s) => s.name).join(" · ")] as [string, string]] : []),
+        ...(vowNow(r) ? [["Jura", vowNow(r)!] as [string, string]] : []),
+        ...(cursedDays(r, today().day) ? [["Maldição", `Menos fôlego nas lutas por ${cursedDays(r, today().day)} dia(s)`] as [string, string]] : []),
         ["Materiais", list("material") || "nada"],
         ...(list("cura") ? [["Curas", list("cura")] as [string, string]] : []),
         ...(field ? fieldCard(r, field) : []),
@@ -441,6 +507,10 @@ export function createRealmFlow(host: RealmHost) {
     /** Quadro antes do passeio: tempo rápido e rotina. */
     before(manual: boolean) {
       if (manual) goal = null;
+      if (adventure.encounter && !battle) {
+        if (adventure.encounter.outcome) host.duelEnd();
+        else duel();
+      }
       if (passing) {
         const started = Date.now();
         const now = passing;

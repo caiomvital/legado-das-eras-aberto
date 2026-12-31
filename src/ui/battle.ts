@@ -2,6 +2,7 @@
 import "./battle.css";
 import type { Creature } from "../content/criaturas";
 import { ITEMS } from "../content/itens";
+import { sfx } from "./sound";
 import { skillBlock, skillsOf, type Battle, type BattleAction, type BattleEvent } from "../sim/battle";
 import { ARTS, SKILLS } from "../content/combate";
 
@@ -183,6 +184,7 @@ export function createBattle(root: HTMLElement, options: BattleScreenOptions) {
     const card = event.target ? cards.get(event.target) : undefined;
     if (!card || event.amount === undefined) return;
     if (!event.heal) pulse(card.node, "apanha");
+    sfx(event.heal ? "cura" : event.target?.startsWith("criatura") ? "golpe" : "dor");
     const max = event.heal ? card.max : card.hp;
     card.set(Math.max(0, Math.min(max, card.hp + (event.heal ? event.amount : -event.amount))));
     const number = make("span", `salto ${event.heal ? "cura" : event.hit ?? ""}`, `${event.heal ? "+" : ""}${event.amount}`);
@@ -284,6 +286,7 @@ export function createBattle(root: HTMLElement, options: BattleScreenOptions) {
     const b = battle!;
     const box = make("div", "resultado");
     box.append(make("b", "", ENDINGS[b.outcome!]));
+    if (b.outcome === "vitoria") sfx("vitoria");
     const { reward } = b;
     if (!reward) return box;
     const drops = [...new Set([...Object.keys(reward.drops), ...Object.keys(b.stolen)])]

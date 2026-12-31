@@ -1,6 +1,8 @@
 /** O herói governante: impostos, serviços, salário, festas e a opinião do povo. */
 import { RULE } from "../content/governo";
 import { timeOfDay } from "./clock";
+import { formOf, passCrown } from "./crown";
+import { orderOf } from "./orders";
 import { funds, HERO_ACCOUNT, priceOf, type Economy, type EconomyContext } from "./economy";
 import { totalsOf } from "./finance";
 import { note } from "./knowledge";
@@ -27,13 +29,17 @@ export interface Rule {
   /** Dia do próximo caso. */
   docket?: number;
   rival?: { id: string; appeal: number; campaigned?: boolean };
+  /** Quem governa em nome do herói. */
+  steward?: import("./steward").Steward;
 }
 
 export function supportOf(ctx: EconomyContext, state: Economy, world: World, questDone: boolean): number {
   const friend = ctx.data.social!.friend;
   const spouse = spouseOf(state);
   const friends = world.villagers.filter((v) => !v.away && ((state.person?.relations?.[v.id]?.trust ?? 0) >= friend || v.id === spouse)).length;
-  return friends + (questDone ? RULE.questSupport : 0);
+  // Quem lidera uma organização leva os sócios consigo.
+  const led = orderOf(state, HERO_ACCOUNT);
+  return friends + (questDone ? RULE.questSupport : 0) + (led?.leader === HERO_ACCOUNT ? Math.floor(led.members.length / 3) : 0);
 }
 
 export function run(ctx: EconomyContext, state: Economy, world: World, questDone: boolean): string | null {
@@ -141,6 +147,21 @@ export function feast(ctx: EconomyContext, state: Economy, world: World): string
   return null;
 }
 
+/**
+ * Compra uma unidade onde houver, e ela é usada na hora. Devolve o vendedor,
+ * `null` se ninguém tem e `false` se faltou dinheiro.
+ */
+export function purchase(ctx: EconomyContext, state: Economy, world: World, payer: string, item: string, reason: string): string | null | false {
+  const { data } = ctx;
+  const seller = data.places.find((p) => !p.own && (state.stock[p.id]?.[item] ?? 0) > 0 && state.owners[p.id] !== payer && data.recipes.some((r) => r.placeType === p.type && item in r.outputs));
+  if (!seller) return null;
+  const price = priceOf(data, item);
+  if (funds(data, state, payer) < price || !pay(state.money, timeOfDay(world.tick).day, payer, seller.id, price, reason)) return false;
+  state.stock[seller.id]![item]!--;
+  state.ledger.push({ tick: world.tick, item, amount: -1, reason: `consumo: ${reason}` });
+  return seller.id;
+}
+
 /** Ao fim do expediente: recolhe, gasta, paga o salário e ouve o povo. */
 export function governDay(ctx: EconomyContext, state: Economy, world: World): void {
   const rule = state.rule;
@@ -154,27 +175,21 @@ export function governDay(ctx: EconomyContext, state: Economy, world: World): vo
 
   const laws = (rule.laws ?? []).map((id) => RULE.laws[id]!);
   const covered = state.works?.["mercado"]?.done ? 1.25 : 1;
-  const share = RULE.taxes[rule.tax]!.share * covered * laws.reduce((n, l) => n * l.tax, 1);
+  const form = formOf(state);
+  const share = RULE.taxes[rule.tax]!.share * (form?.tax ?? 1) * covered * laws.reduce((n, l) => n * l.tax, 1);
   for (const place of data.places) {
     if (!state.owners[place.id] || state.owners[place.id] === treasury) continue;
     const due = Math.min(Math.round(totalsOf(state.money, place.id, day).revenue * share), funds(data, state, place.id));
     if (due > 0 && pay(state.money, day, place.id, treasury, due, "imposto")) taxes += due;
   }
 
-  const record = (item: string, reason: string) => state.ledger.push({ tick: world.tick, item, amount: -1, reason });
   /** Compra uma unidade onde houver e ela é usada. */
   const buy = (item: string, reason: string): string | null => {
-    const seller = data.places.find((p) => !p.own && (state.stock[p.id]?.[item] ?? 0) > 0 && state.owners[p.id] !== treasury && data.recipes.some((r) => r.placeType === p.type && item in r.outputs));
+    const seller = purchase(ctx, state, world, treasury, item, reason);
+    if (seller === false) short = true;
     if (!seller) return null;
-    const price = priceOf(data, item);
-    if (funds(data, state, treasury) < price || !pay(state.money, day, treasury, seller.id, price, reason)) {
-      short = true;
-      return null;
-    }
-    state.stock[seller.id]![item]!--;
-    record(item, `consumo: ${reason}`);
-    spent += price;
-    return seller.id;
+    spent += priceOf(data, item);
+    return seller;
   };
   for (const id of rule.services) {
     for (const [item, amount] of Object.entries(RULE.services[id]!.buys)) {
@@ -215,20 +230,23 @@ export function governDay(ctx: EconomyContext, state: Economy, world: World): vo
   const mood = RULE.taxes[rule.tax]!.mood + RULE.stipends[rule.stipend]!.mood
     + rule.services.reduce((n, id) => n + (short ? 0 : RULE.services[id]!.mood), 0)
     - Math.min(3, hungry().length) - (short ? 2 : 0)
-    + laws.reduce((n, l) => n + l.mood, 0) + (state.works?.["praca"]?.done ? 1 : 0);
+    + laws.reduce((n, l) => n + l.mood, 0) + (state.works?.["praca"]?.done ? 1 : 0) + (form?.mood ?? 0);
   // Sem motivo para mais, a opinião volta devagar ao meio.
   rule.approval = Math.max(0, Math.min(100, rule.approval + mood + Math.sign(50 - rule.approval)));
   rule.last = { taxes, spent, short };
   docket(ctx, state, world, rule, day);
 
   if (day < rule.review) return;
-  const rival = rule.rival;
-  if (rule.approval < RULE.keep || (rival && rule.approval < rival.appeal)) {
+  // Numa coroa ninguém disputa o cargo; numa assembleia, sim.
+  const rival = form && !form.rival ? undefined : rule.rival, keep = form?.keep ?? RULE.keep;
+  if (rule.approval < keep || (rival && rule.approval < rival.appeal)) {
     delete state.rule;
-    note(state, world.tick, "Eleição", rival && rule.approval >= RULE.keep ? `${nameIn(ctx, state, rival.id)} venceu a disputa pelo cargo.` : "A vila não quis você por mais um mandato.");
+    passCrown(ctx, state, world, rival?.id);
+    note(state, world.tick, "Eleição", rival && rule.approval >= keep ? `${nameIn(ctx, state, rival.id)} venceu a disputa pelo cargo.` : "A vila não quis você por mais um mandato.");
   } else {
     rule.review = day + RULE.term;
-    rule.rival = challenger(ctx, state, world, day);
+    if (form && !form.rival) delete rule.rival;
+    else rule.rival = challenger(ctx, state, world, day);
     note(state, world.tick, "Eleição", `Seu mandato foi renovado, com ${rule.approval}% de aprovação.${rule.rival ? ` ${nameIn(ctx, state, rule.rival.id)} já fala em disputar o próximo.` : ""}`);
   }
 }

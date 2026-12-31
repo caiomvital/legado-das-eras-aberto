@@ -12,6 +12,8 @@ import { calendar } from "./life";
 import { balanceOf, pay, spend } from "./money";
 import { nameIn } from "./names";
 import { nextRandom, type Rng } from "./rng";
+import { ORDERS } from "../content/ordens";
+import { guards, moveMember, orderMood } from "./orders";
 import { restart, VILLAGER_RADIUS, type Villager, type World } from "./world";
 
 export interface SocietyRules {
@@ -153,8 +155,9 @@ export function moodOf(state: Economy, id: string, day: number): number {
   const hungry = meals ? day - Math.max(1, meals.last) : 0;
   const value = 50 + Math.min(20, tiesOf(state, id, "amizade").length * 6) - Math.min(25, tiesOf(state, id, "rixa").length * 9)
     - Math.min(30, hungry * 10) + (coins >= 40 ? 8 : coins < 8 ? -12 : 0) - (isIll(state, id) ? 15 : 0)
-    + (society.joy[id] !== undefined && day - society.joy[id]! <= 10 ? 15 : 0) + (partnerOf(state, id) ? 8 : 0);
-  return Math.max(0, Math.min(100, value));
+    + (society.joy[id] !== undefined && day - society.joy[id]! <= 10 ? 15 : 0) + (partnerOf(state, id) ? 8 : 0)
+    + (meals?.varied !== undefined && day - meals.varied <= 2 ? 6 : 0);
+  return Math.max(0, Math.min(100, value + orderMood(state, id)));
 }
 export const moodName = (mood: number) => mood >= 75 ? "radiante" : mood >= 55 ? "bem" : mood >= 40 ? "na média" : mood >= 25 ? "abatido" : "no limite";
 
@@ -429,7 +432,7 @@ function theft(ctx: EconomyContext, state: Economy, world: World, folk: Villager
   const { theft: rules } = ctx.data.society!;
   for (const { id } of folk) {
     if (isIll(state, id) || balanceOf(state.money, id) >= rules.coins || moodOf(state, id, day) >= rules.mood || trait(society.seed, `honra:${id}`) >= rules.crooked) continue;
-    if (nextRandom(society.rng) >= rules.chance) continue;
+    if (nextRandom(society.rng) >= rules.chance * (guards(state) ? ORDERS.guard.theft : 1)) continue;
     const tills = shopsOf(ctx).filter((p) => state.owners[p.id] !== id && funds(ctx.data, state, p.id) >= rules.till);
     if (!tills.length) return;
     const shop = tills[Math.floor(nextRandom(society.rng) * tills.length)]!;
@@ -557,6 +560,7 @@ function unhappy(ctx: EconomyContext, state: Economy, folk: Villager[], day: num
 export function forget(state: Economy, id: string): void {
   const { society } = state;
   if (!society) return;
+  moveMember(state, id, null);
   for (const map of [society.bonds, society.ties, society.met]) for (const key of Object.keys(map)) if (key.split("|").includes(id)) delete map[key];
   for (const map of [society.goals, society.joy, society.low, society.ill, society.missed]) delete map[id];
   society.loans = society.loans.filter((l) => l.from !== id && l.to !== id);

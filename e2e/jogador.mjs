@@ -4,11 +4,12 @@
  *   npm run testar:jogador -- --ver   mostra o navegador jogando
  *   --juntos=3                        quantos roteiros correm ao mesmo tempo (padrão: conforme a memória livre)
  */
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { cpus, freemem, release, totalmem } from "node:os";
 import { join } from "node:path";
 import { abrirNavegador, compilar, Jogador, SAIDA, servir, URL_BASE } from "./apoio.mjs";
-import { derrotaEFuga, explorador, povoado, oficio, vida, arquivo, corredor, arquivoNoCelular, sobrevivencia, mundo, navegacao, governo, familia, reino, reinoSemMoeda, construcoesNovas, viajantes, pesca, mesaEMoveis, carneECouro, metalEVinho, vidaPropria, quarteiroes, rancho, vizinho, defeso, exportarEImportar, percursoNoCelular, trocarDeMundo, pausasEModos, percursoCompleto } from "./roteiros.mjs";
+import { derrotaEFuga, explorador, povoado, oficio, vida, arquivo, corredor, ruina, ruinaNoCelular, arquivoNoCelular, sobrevivencia, mundo, navegacao, governo, viver, telhadosESom, telhadosNoCelular, organizacoes, organizacoesNoCelular, familia, reino, reinoSemMoeda, construcoesNovas, viajantes, pesca, mesaEMoveis, carneECouro, metalEVinho, vidaPropria, quarteiroes, rancho, vizinho, defeso, exportarEImportar, percursoNoCelular, trocarDeMundo, pausasEModos, percursoCompleto } from "./roteiros.mjs";
 
 const ver = process.argv.includes("--ver");
 /** --so=pausas repete apenas os roteiros com esse nome. */
@@ -104,9 +105,58 @@ async function buildFinal(viewport) {
   return { tela, fps: fps.toFixed(0), gpu };
 }
 
+/** Abre pela rede, derruba o servidor e abre de novo: é o celular em modo avião. */
+async function semRede(viewport) {
+  const tela = `${viewport.width}x${viewport.height} sem rede`;
+  const tipos = { html: "text/html", js: "text/javascript", css: "text/css", png: "image/png", woff2: "font/woff2", webmanifest: "application/manifest+json" };
+  const servidor = createServer((pedido, resposta) => {
+    const path = new URL(pedido.url, "http://x").pathname.slice(1) || "index.html";
+    try {
+      resposta.setHeader("Content-Type", tipos[path.split(".").pop()] ?? "application/octet-stream");
+      resposta.end(readFileSync(join(final.outDir, path)));
+    } catch {
+      resposta.writeHead(404).end();
+    }
+  });
+  await new Promise((pronto) => servidor.listen(0, "127.0.0.1", pronto));
+  const url = `http://localhost:${servidor.address().port}/`;
+  const context = await browser.newContext({ viewport, hasTouch: true, isMobile: true, deviceScaleFactor: 2.625 });
+  const page = await context.newPage();
+  page.on("pageerror", (e) => falhas.push(`[${tela}] ${e.message}`));
+  let caiu = false;
+  try {
+    await page.goto(url);
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+      while (!navigator.serviceWorker.controller) await new Promise((r) => setTimeout(r, 50));
+    });
+    const cdp = await context.newCDPSession(page);
+    const { errors } = await cdp.send("Page.getAppManifest");
+    const { installabilityErrors } = await cdp.send("Page.getInstallabilityErrors");
+    // Janela anônima do testador nunca instala; o resto precisa estar certo.
+    const impede = [...errors.map((e) => e.message), ...installabilityErrors.map((e) => e.errorId).filter((e) => e !== "in-incognito")];
+    if (impede.length) falhas.push(`[${tela}] não dá para instalar: ${impede.join(", ")}`);
+    servidor.closeAllConnections();
+    await new Promise((fim) => servidor.close(fim));
+    caiu = true;
+    await page.reload();
+    await page.tap('[data-a="nova"]', { timeout: 8000 });
+    await page.waitForTimeout(500);
+    const partes = await page.evaluate(() => ({ cena: !!document.querySelector("canvas#cena"), quem: /Quem vem lá/.test(document.body.innerText) }));
+    if (!partes.cena || !partes.quem) falhas.push(`[${tela}] a partida nova não abriu`);
+    await page.screenshot({ path: join(SAIDA, "sem-rede.png") });
+    console.log(`\n${tela}\n  abriu com o servidor fora do ar`);
+  } catch (error) {
+    falhas.push(`[${tela}] ${error.message.split("\n")[0]}`);
+  }
+  await context.close();
+  if (!caiu) servidor.close();
+}
+
 const desempenho = [];
 try {
   for (const viewport of TELAS) desempenho.push(await buildFinal(viewport));
+  if (!so || so.includes("semrede")) await semRede(CELULARES[0]);
   for (const viewport of TELAS) {
     rodar("percurso", viewport, percursoCompleto);
     rodar("pausas", viewport, pausasEModos);
@@ -114,6 +164,7 @@ try {
   rodar("derrota", TELAS[0], derrotaEFuga);
   for (const tela of CELULARES) rodar("celular", tela, percursoNoCelular);
   for (const tela of CELULARES) rodar("celular-arquivo", tela, arquivoNoCelular);
+  rodar("celular-ruina", CELULARES[0], ruinaNoCelular);
   rodar("exportar", TELAS[0], exportarEImportar);
   rodar("mundos", TELAS[0], trocarDeMundo);
   rodar("povoado", TELAS[0], povoado);
@@ -121,11 +172,18 @@ try {
   rodar("vida", TELAS[0], vida);
   rodar("arquivo", TELAS[0], arquivo);
   rodar("corredor", TELAS[0], corredor);
+  rodar("ruina", TELAS[0], ruina);
   rodar("sobrevivencia", TELAS[0], sobrevivencia);
   rodar("mundo", TELAS[0], mundo);
   rodar("navegacao", TELAS[0], navegacao);
   rodar("celular-mar", CELULARES[2], navegacao);
   rodar("governo", TELAS[0], governo);
+  rodar("viver", TELAS[0], viver);
+  rodar("telhados", TELAS[0], telhadosESom);
+  rodar("celular-telhados", CELULARES[2], telhadosNoCelular);
+  rodar("organizacoes", TELAS[0], organizacoes);
+  rodar("celular-organizacoes", CELULARES[0], organizacoesNoCelular);
+  rodar("celular-viver", CELULARES[2], viver);
   rodar("familia", TELAS[0], familia);
   rodar("celular-familia", CELULARES[2], familia);
   rodar("reino", TELAS[0], reino);

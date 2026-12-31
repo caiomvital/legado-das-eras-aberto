@@ -2,7 +2,16 @@ import "./ui/style.css";
 import { mapCard, placeCard, travelAction } from "./ui/cards/map";
 import { createPlace, FOLK } from "./content/lugares";
 import { createVisit, stepVisit, type Visit } from "./sim/visit";
+import { lifeCard, teamsCard } from "./ui/cards/life";
+import { recruit as hire, send } from "./sim/teams";
+import { appointSteward, dismissSteward } from "./sim/steward";
 import { ruleCard } from "./ui/cards/rule";
+import { crownCard, ordersCard } from "./ui/cards/orders";
+import { foundOrder, joinOrder, orderAct, orderOf } from "./sim/orders";
+import { changeForm, decide, proclaim } from "./sim/crown";
+import type { Form, OrderKind } from "./content/ordens";
+import { drawFace } from "./view/pintura/gente";
+import { cycleSound, MODE_NAMES, playMood, sfx, soundState, startSound } from "./ui/sound";
 import { createSaveFlow } from "./ui/save-flow";
 import { createOpening } from "./ui/opening";
 import { wearLook, writeLook } from "./view/hero-look";
@@ -30,7 +39,9 @@ import { askOut, bondName, canAskOut, canPropose, chat, give, isNear, propose, s
 import { answer, byHand, hewShelter, housemate, lifeText, openDoor, shelterError, solitude, visitor, type Answer } from "./sim/neighbor";
 import { ageOf, attribute, chooseChildhood, chooseOrigin, spendPoint, startWork, stopWork, workOffer } from "./sim/person";
 import { createMayorRoutines, MAYORS } from "./content/prefeitos";
-import { appoint, deposit, orderRoad } from "./sim/mayor";
+import { quotaCard } from "./ui/cards/quotas";
+import { turnQuota } from "./sim/quotas";
+import { appoint, delegate, deposit, orderRoad } from "./sim/mayor";
 import { listener, talkTo, townRows, when as gameTime, note } from "./sim/knowledge";
 import { sideOf } from "./sim/grid";
 import { ticksUntilMorning } from "./sim/sleep";
@@ -50,7 +61,7 @@ import { createValley, EXIT_REACH, GATE_ACCESS, otherRegion, regionOf, REGIONS, 
 import { HERD } from "./content/animais";
 import { createHerd, stepHerd } from "./sim/animals";
 import { createVillage, doorCell } from "./content/vila";
-import { acceptQuest, combatAction, foeOf, interactionAt, pickUpItem, type CombatAction } from "./sim/adventure";
+import { acceptQuest, foeOf, interactionAt, pickUpItem } from "./sim/adventure";
 import { SPEEDS, TICK, isPaused, setPause, timeOfDay, type Speed } from "./sim/clock";
 import { choppingNow, sellersNear, blueprintOf, cancelSite, destinationName, HERO_ACCOUNT, siteAccess, isDormant } from "./sim/economy";
 import { balanceOf } from "./sim/money";
@@ -83,7 +94,7 @@ const SEED = 1;
  */
 const touchZoom = () => (window.innerHeight > window.innerWidth ? 1 : 1.6);
 
-type Selection = { kind: "quarter" | "person" | "place" | "site" | "diary" | "self" | "map" | "rule" | "spot" | "bag"; id: string } | null;
+type Selection = { kind: "quarter" | "person" | "place" | "site" | "diary" | "self" | "map" | "rule" | "quotas" | "life" | "teams" | "orders" | "crown" | "spot" | "bag"; id: string } | null;
 
 function start(): void {
   const canvas = document.querySelector<HTMLCanvasElement>("#cena")!;
@@ -140,7 +151,6 @@ function start(): void {
   /** Conversa aberta: quem fala e o que diz. */
   let dialog: AdventureView["dialog"] = null;
   /** Último golpe, só para o avanço visual de quem agiu. */
-  let strike = { at: -1e9, hero: true, foe: false };
   const fighting = () => adventure.encounter !== null;
   /** Descanso em andamento: o mundo corre em fatias, sem travar a tela. */
   let resting: { days: number; left: number; unread: number; long: boolean; couples: number; children: number } | null = null;
@@ -234,6 +244,7 @@ function start(): void {
     visit: () => visit,
     reload: () => (visitKey = "?"),
     region: () => regionOf(hero).id,
+    duelEnd: () => resume(),
     home: (node) => {
       const at = REGIONS[node].exit;
       Object.assign(hero, { x: at.x, z: at.z, path: [], moving: false });
@@ -272,7 +283,6 @@ function start(): void {
       dialog = null;
       visitKey = "?";
       realm.reset();
-      scene.frameOn(null);
       scene.recenter();
     },
     restored: () => {
@@ -541,14 +551,9 @@ function start(): void {
     dialog = null;
     setPause(clock, "dialogo", false);
   };
-  const fight = (action: CombatAction) => {
-    if (combatAction(ADVENTURE, adventure, action)) return;
-    strike = { at: performance.now(), hero: action === "atacar", foe: action !== "fugir" && !adventure.encounter?.outcome };
-  };
   const resume = () => {
     const outcome = finishCombat(grid, game);
     if (!outcome) return;
-    scene.frameOn(null);
     const hurt = injuredDays(adventure, timeOfDay(world.tick).day);
     if (outcome === "derrota") {
       scene.recenter();
@@ -683,6 +688,7 @@ function start(): void {
     }
     const actions = [
       { id: "rbag:x", label: "Sacola e equipamento" },
+      { id: "life:x", label: "Como viver" },
       ...(economy.rule ? [{ id: "govern:x", label: "Governo da vila" }] : []),
       ...(adventure.provisions ? [{ id: "eat", label: "Comer provisão" }] : []),
       ...party.map((a) => ({ id: `leave:${a.id}`, label: `Dispensar ${a.name}` })),
@@ -691,7 +697,7 @@ function start(): void {
       { id: "rename", label: "Mudar nome" },
     ];
     const left = person.points >= rules.step ? ` · ${person.points} pontos` : "";
-    return { id: "eu", title: person.name, subtitle: `Você${left}`, follow: false, cancel: false, rows, actions };
+    return { id: "eu", face: HERO_ID, bars: [["Vida", Math.round((100 * adventure.hp) / (adventure.maxHp ?? ADVENTURE.hero.hp))]] as [string, number][], title: person.name, subtitle: `Você${left}`, follow: false, cancel: false, rows, actions };
   };
   const select = (next: Selection) => {
     const changed = followed() !== (next?.kind === "person" && visible(next.id) ? next.id : HERO_ID);
@@ -802,6 +808,40 @@ function start(): void {
       hud.hint(problem ?? (item === "cavalo" ? "O cavalo é seu. Corra um pouco e você segue montado." : `${ITEMS[item]!.name[0]!.toUpperCase() + ITEMS[item]!.name.slice(1)} na sacola. O melhor já fica em uso.`));
       return autosave();
     }
+    if (what === "quotas") return select({ kind: "quotas", id: who! });
+    if (what === "quota") {
+      const [side, item, place] = who!.split("/") as [string, string, string];
+      // Só quem governa a vila divide o material dela.
+      if (side === "0" && !economy.rule) return;
+      turnQuota(economy, place, item);
+      return autosave();
+    }
+    if (what === "life") return select({ kind: "life", id: "viver" });
+    if (what === "teams") return select({ kind: "teams", id: "equipes" });
+    if (what === "orders") return select({ kind: "orders", id: who! });
+    if (what === "crown" && who === "x") return select({ kind: "crown", id: "reino" });
+    if (what === "foundorder" || what === "joinorder" || what === "order") {
+      const before = orderOf(economy, HERO_ID)?.id;
+      hud.hint((what === "foundorder" ? foundOrder(context, economy, world, who as OrderKind) : what === "joinorder" ? joinOrder(economy, who!) : orderAct(context, economy, world, who!))
+        ?? (what === "foundorder" ? "Fundada! A primeira reunião é em uma semana." : what === "joinorder" ? "Você foi aceito." : who === "sair" ? "Você saiu." : "Está decidido."));
+      select({ kind: "orders", id: orderOf(economy, HERO_ID)?.id ?? before ?? "x" });
+      return autosave();
+    }
+    if (what === "proclaim" || what === "form" || what === "crown") {
+      const [order, land] = who!.split("/") as [string, string?];
+      hud.hint((what === "proclaim" ? proclaim(context, economy, world, order as Form) : what === "form" ? changeForm(economy, world, order as Form) : decide(context, economy, world, order, land))
+        ?? (what === "proclaim" ? "Nasceu o Reino do Cedro." : "Está decidido."));
+      return autosave();
+    }
+    if (what === "recruit" || what === "send") {
+      hud.hint((what === "recruit" ? hire(context, economy, world) : send(context, economy, world, who!)) ?? (what === "recruit" ? "Contrato assinado." : "A equipe partiu. O Diário conta quando ela voltar."));
+      return autosave();
+    }
+    if (what === "steward" || what === "resume") {
+      if (what === "resume") dismissSteward(economy);
+      hud.hint(what === "resume" ? "O governo é seu de novo." : appointSteward(context, economy, world, who!) ?? "A vila está em outras mãos. Você está livre.");
+      return autosave();
+    }
     if (what === "map") return select({ kind: "map", id: "mapa" });
     if (what === "govern") return select({ kind: "rule", id: "governo" });
     if (what === "tax" || what === "stipend" || what === "service" || what === "feast" || what === "run" || what === "judge" || what === "campaign" || what === "law" || what === "build" || what === "pact") {
@@ -860,7 +900,9 @@ function start(): void {
       hud.hint(`${personName(who!)} agora governa o Vau.`);
     } else if (what === "road" && orderRoad(economy)) {
       hud.hint("Ordem dada: calçar a estrada.");
-    } else if (what === "deposit" && deposit(context, economy, world, HERO_ACCOUNT)) {
+    } else if (what === "delegate" && delegate(economy)) {
+      hud.hint(economy.mayor!.plan ? `${personName(economy.mayor!.id)} decide as obras a partir de amanhã, com o que houver no tesouro.` : "O crescimento do Vau volta para as suas mãos.");
+    } else if (what === "deposit" && deposit(context, economy, world, HERO_ACCOUNT, Number(who))) {
       hud.hint("Moedas depositadas no tesouro do Vau.");
     } else if (what === "sleep") return rest();
     else if (what === "work") {
@@ -933,7 +975,11 @@ function start(): void {
       if (economy.mayor?.id !== c.id) list.push({ id: `appoint:${c.id}`, label: `${economy.mayor ? "Trocar por" : "Nomear"} ${c.name}` });
     }
     if (economy.mayor && !economy.mayor.order) list.push({ id: "road", label: "Mandar calçar a estrada" });
-    if (balanceOf(economy.money, HERO_ACCOUNT) > 0) list.push({ id: "deposit", label: `Depositar ${Math.min(gov.deposit, balanceOf(economy.money, HERO_ACCOUNT))} moedas` });
+    if (economy.mayor) list.push({ id: "delegate", label: economy.mayor.plan ? "Voltar a decidir as obras" : "Deixar o prefeito decidir as obras" });
+    const mine = balanceOf(economy.money, HERO_ACCOUNT);
+    if (mine > 0) list.push({ id: `deposit:${Math.min(gov.deposit, mine)}`, label: `Depositar ${Math.min(gov.deposit, mine)} moedas` });
+    if (mine >= 50) list.push({ id: "deposit:50", label: "Depositar 50 moedas" });
+    list.push({ id: "quotas:1/", label: "Dividir os materiais" });
     return list;
   };
   /** O que se vê no abrigo; sem prefeito, também a reputação dos candidatos. */
@@ -972,6 +1018,7 @@ function start(): void {
     return [id, { id, ground, trees, buildings }];
   })) as Partial<Record<string, MiniMap>>;
   const hud = createHud(document.querySelector<HTMLElement>("#hud")!, people.map((p) => ({ ...p, color: assets.color(p.id) })), {
+    portrait: (id, canvas) => drawFace(id, canvas),
     zoomIn: () => zoomTo(scene.zoom * 1.25),
     zoomOut: () => zoomTo(scene.zoom / 1.25),
     zoomReset: () => zoomTo(1),
@@ -998,6 +1045,7 @@ function start(): void {
     },
     exitMode,
     fullscreen: () => void fullscreen(),
+    sound: () => hud.hint(`Som: ${MODE_NAMES[cycleSound()].toLowerCase()}.`),
   });
   const input = createInput(canvas, {
     click(x, y, finger) {
@@ -1077,13 +1125,8 @@ function start(): void {
       if (code === "KeyG") return void flow.save("manual");
       if (code === "KeyK") return self();
       if (code === "KeyN") return minimap.toggle();
-      // Em combate e conversa, só os comandos delas valem.
-      if (fighting()) {
-        const action = (["atacar", "defender", "curativo", "fugir", "eco"] as const)[Number(code.replace(/^(Digit|Numpad)/, "")) - 1];
-        if (action) fight(action);
-        else if (code === "KeyE" || code === "Enter") resume();
-        return;
-      }
+      // Na conversa, só os comandos dela valem; a luta tem as suas próprias teclas.
+      if (fighting()) return;
       if (dialog) {
         if (code === "Escape") choose("fechar");
         else if (code === "KeyE" || code === "Enter") choose(dialog.choices[0]![0]);
@@ -1122,7 +1165,7 @@ function start(): void {
   const minimap = createMinimap(document.querySelector<HTMLElement>("#hud")!, (p) => {
     if (!held()) scene.lookAt({ x: p.x + regionOf(hero).x0, z: p.z });
   });
-  const adventureHud = createAdventureHud(document.querySelector<HTMLElement>("#hud")!, { interact, choose, fight, resume });
+  const adventureHud = createAdventureHud(document.querySelector<HTMLElement>("#hud")!, { interact, choose });
 
   const missionText = (): string | null => {
     if (adventure.quest === "disponivel" || adventure.quest === "concluida") return null;
@@ -1131,10 +1174,6 @@ function start(): void {
   };
   const adventureView = (): AdventureView => {
     const what = building || contemplating || busy() ? null : nearby();
-    const fightState = adventure.encounter;
-    const over = fightState?.outcome
-      ? { vitoria: "Vitória!", derrota: "Derrota. Você será levado à vila.", fuga: "Você escapou." }[fightState.outcome]
-      : null;
     return {
       hp: adventure.hp, maxHp: adventure.maxHp ?? ADVENTURE.hero.hp, bandages: adventure.bandages, coins: balanceOf(economy.money, HERO_ACCOUNT),
       mission: missionText(),
@@ -1155,14 +1194,11 @@ function start(): void {
               ? `${touch ? "" : "E · "}Dormir até amanhã`
               : !building && !contemplating && !busy() ? chorePrompt() : null,
       dialog,
-      combat: fightState
-        ? { foe: foeOf(ADVENTURE, fightState).name, echo: knowsEcho(ADVENTURE.dungeon!, adventure.dungeon) && !fightState.echoed, foeHp: fightState.creatureHp, foeMax: foeOf(ADVENTURE, fightState).hp, log: fightState.log, over, canHeal: adventure.bandages > 0 && adventure.hp < (adventure.maxHp ?? ADVENTURE.hero.hp) }
-        : null,
     };
   };
 
   /** Pessoas e criatura a desenhar; em combate, em posições automáticas lado a lado. */
-  const cast = (now: number): PersonState[] => {
+  const cast = (): PersonState[] => {
     const people = personStates(game);
     const me = people.find((p) => p.id === HERO_ID)!;
     const still = { moving: false, travelled: 0, working: false, resting: false, carrying: null };
@@ -1187,18 +1223,6 @@ function start(): void {
       id: enemy.id, position: { ...enemy.at }, dirX: toHero.x, dirZ: toHero.z,
       moving: false, travelled: 0, working: false, resting: false, carrying: null,
     };
-    if (fighting()) {
-      const middle = enemy.at;
-      const side = screenToWorld(1, 0, scene.cameraYaw);
-      const swing = Math.sin(Math.PI * Math.min(1, (now - strike.at) / 350));
-      const foeSwing = Math.sin(Math.PI * Math.min(1, Math.max(0, now - strike.at - 350) / 350));
-      const mine = 1.4 - (strike.hero ? swing : 0);
-      const its = 1.4 - (strike.foe ? foeSwing : 0);
-      me.position = { x: middle.x - side.x * mine, z: middle.z - side.z * mine };
-      foe.position = { x: middle.x + side.x * its, z: middle.z + side.z * its };
-      Object.assign(me, { dirX: side.x, dirZ: side.z, moving: false });
-      Object.assign(foe, { dirX: -side.x, dirZ: -side.z });
-    }
     return fighting() || enemy.id === creature.id ? [...people, foe] : people;
   };
 
@@ -1221,6 +1245,11 @@ function start(): void {
     } else if (away(economy) || selected?.kind === "map") return mapCard(trip);
     if (selected?.kind === "bag") return realm.bagCard();
     if (selected?.kind === "rule") return ruleCard(data, economy, world) ?? (selected = null);
+    if (selected?.kind === "life") return lifeCard(context, economy, world);
+    if (selected?.kind === "teams") return teamsCard(context, economy, world);
+    if (selected?.kind === "orders") return ordersCard(context, economy, world, selected.id);
+    if (selected?.kind === "crown") return crownCard(context, economy, world);
+    if (selected?.kind === "quotas") return quotaCard(context, economy, selected.id);
     if (selected?.kind === "self") return selfCard();
     if (!selected) return null;
     const { kind, id } = selected;
@@ -1370,6 +1399,8 @@ function start(): void {
       subtitle: roleOf(id, person.role),
       follow: true,
       cancel: false,
+      face: id,
+      bars: [["Humor", moodOf(economy, id, timeOfDay(world.tick).day)], ["Amizade", Math.round(economy.person?.relations?.[id]?.trust ?? 0)]],
       rows: [
         ["Fazendo", taskText(routines.find((r) => r.id === id)!, villager)],
         ["Indo para", !moving ? "—" : job ? destinationName(data, economy, job) : "rotina do dia"],
@@ -1478,6 +1509,36 @@ function start(): void {
     ];
   };
 
+  // O que se ouve sai do que já se vê: nada aqui muda a partida.
+  let steps = 0, purse = balanceOf(economy.money, HERO_ID), chops = 0;
+  const nearWater = (at: { x: number; z: number }) => {
+    const map = regionOf(at).id === "cedro" ? village : regionOf(at).id === "vau" ? valley : null;
+    if (!map) return 0;
+    const cx = Math.floor(at.x - REGIONS[regionOf(at).id].x0), cz = Math.floor(at.z), wide = map.grid.width;
+    let best = 0;
+    for (let j = -6; j <= 6; j += 2) for (let i = -6; i <= 6; i += 2) if (map.ground[(cz + j) * wide + cx + i] === "water") best = Math.max(best, 1 - Math.hypot(i, j) / 9);
+    return best;
+  };
+  let water = 0, checked = 0;
+  const soundscape = () => {
+    const walker = visit?.hero ?? hero, { hour } = timeOfDay(world.tick), night = hour < 6 || hour >= 19;
+    if (walker.travelled - steps > 0.75 || walker.travelled < steps) {
+      steps = walker.travelled;
+      sfx("passo");
+    }
+    const coins = balanceOf(economy.money, HERO_ID);
+    if (coins > purse) sfx("moeda");
+    purse = coins;
+    if (!isPaused(clock) && economy.home?.work?.chore === "derrubar" && worldSeconds(game) - chops > 0.8) {
+      chops = worldSeconds(game);
+      sfx("machado");
+    }
+    if (performance.now() - checked > 500) {
+      checked = performance.now();
+      water = visit ? 0 : nearWater(hero);
+    }
+    playMood({ theme: fighting() || realm.battling ? "combate" : visit || regionOf(hero).id === "arquivo" ? "longe" : night ? "noite" : "vila", night, water, outdoors: !visit && regionOf(hero).id !== "arquivo" && !opening.isOpen });
+  };
   const frame = (now: number) => {
     // Agendado primeiro: um erro em um quadro não pode congelar o jogo.
     requestAnimationFrame(frame);
@@ -1512,12 +1573,9 @@ function start(): void {
     if (!resting && !isPaused(clock)) flow.elapsed(dt);
     if (fighting()) {
       if (selected) select(null);
-      // Um pouco abaixo dos lutadores, para o painel não os cobrir.
-      const down = screenToWorld(0, -1.4, scene.cameraYaw);
-      const at = foeOf(ADVENTURE, adventure.encounter).at;
-      scene.frameOn({ x: at.x + down.x, z: at.z + down.z });
     }
 
+    soundscape();
     syncLand();
     const lots = works(), settled = isFounded(economy);
     scene.extraBoxes = visit ? visit.map.spots.map((s) => ({
@@ -1533,7 +1591,7 @@ function start(): void {
     ];
     scene.render(
       {
-        actors: cast(now),
+        actors: cast(),
         gone: economy.atlas?.trip ? HERO_ID : null,
         reveal: fighting() ? foeOf(ADVENTURE, adventure.encounter).id : null,
         item: adventure.quest === "disponivel" || adventure.quest === "aceita" ? { id: quest.item, position: quest.itemAt } : null,
@@ -1555,6 +1613,7 @@ function start(): void {
         plots: plotLooks(),
         destination: visit ? visit.hero.path.length ? far(visit.hero.path[visit.hero.path.length - 1]!) : undefined : hero.path[hero.path.length - 1],
         worldSeconds: worldSeconds(game),
+        opened: selected?.kind === "place" && !visit ? selected.id : null,
         contemplating: contemplating || fighting(),
         ...lots,
       },
@@ -1591,9 +1650,12 @@ function start(): void {
     }, now);
   };
   requestAnimationFrame(frame);
+  startSound();
+  // Depois da primeira visita, o jogo abre sem internet.
+  if ("serviceWorker" in navigator && import.meta.env.PROD) void navigator.serviceWorker.register("./sw.js").catch(() => {});
 
   // Apoio aos testes no navegador (só leitura pelo testador); não existe no build final.
-  if (import.meta.env.DEV || import.meta.env.MODE === "teste") Object.assign(window, { legado: { hero, village, scene, world, clock, game, adventure, get resting() { return resting !== null; }, get visit() { return visit; }, get reading() { return !opening.isOpen && flow.reading; }, realm } });
+  if (import.meta.env.DEV || import.meta.env.MODE === "teste") Object.assign(window, { legado: { get sound() { return soundState(); }, hero, village, scene, world, clock, game, adventure, get resting() { return resting !== null; }, get visit() { return visit; }, get reading() { return !opening.isOpen && flow.reading; }, realm } });
 }
 
 try {

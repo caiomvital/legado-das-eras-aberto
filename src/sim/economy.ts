@@ -2,6 +2,7 @@
  * Motor de produção, transporte e obras. Não conhece itens, receitas,
  * estabelecimentos nem pessoas específicos: tudo vem de EconomyData.
  */
+import { allowed, byQuota } from "./quotas";
 import { createSociety, isClosed, isIll, tickSociety, type Society, type SocietyRules } from "./society";
 import { passAway } from "./family";
 import type { Kin } from "./family";
@@ -9,6 +10,11 @@ import type { Realm } from "./realm";
 import type { Memory, Note } from "./knowledge";
 import { govern, paveRoad, type Government, type Mayor } from "./mayor";
 import { finishLand, grovesOf, tickQuarters, type LandRules, type QuarterState, openShop } from "./quarters";
+import { stewardDay } from "./steward";
+import { crownDay, type Crown } from "./crown";
+import { ordersDay, type Order } from "./orders";
+import { ORDERS } from "../content/ordens";
+import { tickTeams } from "./teams";
 import { tickLife, type Child, type Couple, type LifeRules } from "./life";
 import type { SocialRules } from "./social";
 import { spare, takeOne } from "./hunt";
@@ -260,6 +266,11 @@ export interface Economy {
   society?: Society;
   /** Presente enquanto o herói governa a vila. */
   rule?: Rule;
+  teams?: import("./teams").Teams;
+  /** Guildas, ordens e fés de pé, e os nomes das que acabaram. */
+  orders?: Order[];
+  fallenOrders?: string[];
+  crown?: Crown;
   /** Obras públicas encomendadas; ficam na vila mesmo que o governante mude. */
   works?: Record<string, { bought: Record<string, number>; done: boolean }>;
   /** O protagonista, e onde ele está. */
@@ -297,6 +308,8 @@ export interface Economy {
   techniques?: Record<string, import("./techniques").Learned>;
   /** Árvores já golpeadas; com `day`, a árvore caiu naquele dia. */
   felled?: Record<string, { cuts: number; day?: number }>;
+  /** Cotas de material diferentes do máximo, por "estabelecimento/material". */
+  quotas?: Record<string, number>;
   /** Quarteirões do povoado, na ordem em que foram abertos. */
   quarters?: QuarterState[];
   /** Árvores tiradas de vez, por célula. */
@@ -347,6 +360,9 @@ export interface Meals {
   last: number;
   eaten: number;
   suppers: number;
+  /** O prato do último almoço, e o último dia em que variou. */
+  dish?: ItemId;
+  varied?: number;
   missed: Record<Hunger, number>;
   /** Almoço em andamento ainda sem comida, e o que impede. */
   trying: { day: number; reason: Hunger } | null;
@@ -392,6 +408,7 @@ export const accountsOf = (data: EconomyData): Account[] => [
   ...(data.money.grant ? [data.money.grant.to] : []),
   ...data.places.map((p) => p.id), ...data.workers.map((w) => w.id),
   ...(data.travel?.kinds.flatMap((k) => k.slots) ?? []),
+  ...(data.society ? ORDERS.accounts : []),
 ];
 
 export const priceOf = (data: EconomyData, item: ItemId) => data.items[item]?.price ?? 0;
@@ -1059,18 +1076,21 @@ function assign(ctx: EconomyContext, state: Economy, world: World, aux: boolean)
     }
     return hands;
   };
-  for (const to of places(ctx, state)) {
+  // Primeiro uma viagem para quem não tem nem uma leva; só depois enchem-se os estoques, senão o último da fila nunca recebe.
+  const supplied = byQuota(state, places(ctx, state)) as End[];
+  for (const batch of [true, false]) for (const to of supplied) {
     if (!carrier()) break;
     const place = placeDef(data, to.id);
     const active = recipesOf(data, place).filter((r) => isActive(data, state, world, r));
     for (const item of new Set(active.flatMap((r) => Object.keys(r.inputs)))) {
-      const capacity = place.capacity[item] ?? 0;
+      const capacity = allowed(state, place, item);
+      if (batch && state.stock[place.id]![item]! + incoming(data, state, to, item) >= Math.max(...active.map((r) => r.inputs[item] ?? 0))) continue;
       const from = plentiful(ctx, state, place, item);
       if (!from.length) continue;
       const missing = () => capacity - state.stock[place.id]![item]! - incoming(data, state, to, item);
       // O que só vem de longe é pedido quando falta metade: uma viagem carrega vários.
       if (missing() * 2 < capacity && !sellersNear(ctx, state, item, place.access).length) continue;
-      while (missing() > 0 && haul(ctx, state, world, item, plentiful(ctx, state, place, item), to, aux, missing()));
+      while (missing() > 0 && affords(data, state, place, active, item) && haul(ctx, state, world, item, plentiful(ctx, state, place, item), to, aux, missing()) && !batch);
     }
   }
   // Despensas: só há o que abastecer onde já mora alguém.
@@ -1098,16 +1118,18 @@ function assign(ctx: EconomyContext, state: Economy, world: World, aux: boolean)
   }
   // 5. Produzir (ou retomar o que ficou pela metade).
   // Quem paga melhor escolhe primeiro.
-  const byWage = (p: PlaceDef) => Math.max(0, ...recipesOf(data, p).map((r) => r.wage ?? 0));
-  for (const place of [...data.places].sort((a, b) => byWage(b) - byWage(a))) {
+  const wages = new Map(data.places.map((p) => [p, Math.max(0, ...recipesOf(data, p).map((r) => r.wage ?? 0))]));
+  for (const place of [...data.places].sort((a, b) => wages.get(b)! - wages.get(a)!)) {
     if (isDormant(state, place) || state.jobs.some((j) => j.kind === "produce" && j.place === place.id)) continue;
     // O herói está trabalhando ali.
     if (state.person?.work?.place === place.id) continue;
     const end: End = { kind: "place", id: place.id };
     const running = state.production[place.id];
-    const recipe = recipesOf(data, place).find((r) =>
+    const ready = recipesOf(data, place).filter((r) =>
       running ? r.id === running.recipe : isActive(data, state, world, r) && canStart(data, state, end, r),
     );
+    // Entre o que dá para fazer, primeiro o que falta na prateleira.
+    const recipe = ready.find((r) => Object.keys(r.outputs).some((item) => state.stock[place.id]![item] === 0)) ?? ready[0];
     if (!recipe) continue;
     // Com lenha dos quarteirões no chão, recolhe-se essa antes de cortar mais.
     if (recipe.at === "arvore" && sideOf(ctx.grid, place.access) === 1 && !running && state.sites.some((s) => s.quarter && s.state === "cancelada")) continue;
@@ -1119,6 +1141,20 @@ function assign(ctx: EconomyContext, state: Economy, world: World, aux: boolean)
     state.production[place.id] ??= { recipe: recipe.id, progress: 0, ...(recipe.plot && { plot: plotFor(state, place.id, recipe) }) };
     start(ctx, state, world, { id: state.nextId++, worker: found.villager.id, kind: "produce", place: place.id, recipe: recipe.id, phase: "trabalhar" });
   }
+}
+
+/**
+ * Encher o estoque de um material não pode levar as moedas do outro que falta:
+ * sem lenha, trigo não vira pão. O que cabe em uma fornada sempre se compra.
+ */
+function affords(data: EconomyData, state: Economy, place: PlaceDef, active: readonly Recipe[], item: ItemId): boolean {
+  const to: End = { kind: "place", id: place.id };
+  const lacks = (recipe: Recipe, i: ItemId) => Math.max(0, recipe.inputs[i]! - state.stock[place.id]![i]! - incoming(data, state, to, i));
+  const cost = (i: ItemId) => priceOf(data, i) + data.money.carrierWage;
+  const using = active.filter((r) => item in r.inputs);
+  if (using.some((r) => lacks(r, item) > 0)) return true;
+  const kept = Math.min(...using.map((r) => Object.keys(r.inputs).reduce((n, i) => n + lacks(r, i) * cost(i), r.wage ?? 0)));
+  return funds(data, state, place.id) - cost(item) >= kept;
 }
 
 /** Uma receita pode depender de haver, ou não haver, quem faça certo ofício. */
@@ -1328,7 +1364,11 @@ function closeDay(ctx: EconomyContext, state: Economy, world: World): void {
   const { day, hour } = timeOfDay(world.tick);
   if (hour < 18 || state.closedDay >= day) return;
   state.closedDay = day;
+  stewardDay(ctx, state, world);
   governDay(ctx, state, world);
+  ordersDay(ctx, state, world);
+  crownDay(ctx, state, world);
+  tickTeams(state, world);
   withdraw(ctx.data, state, day);
   damage(ctx.data, state);
   homeCare(ctx.data, state, day);
@@ -1358,6 +1398,11 @@ function consolidateItems(state: Economy, tick: number): void {
 const MEAL_RETRY = 3 * TICKS_PER_SECOND;
 
 /** No almoço, cada morador tenta comprar uma refeição até conseguir ou o horário acabar. */
+/** Refeições que a pessoa precisa poder pagar para escolher outro prato. */
+const VARY = 4;
+/** Quanto a casa precisa ter para que o prato conte como sobra. */
+const SPARE_DISHES = 6;
+
 function meals(ctx: EconomyContext, state: Economy, world: World): void {
   const { data } = ctx;
   const usual = data.money.meal;
@@ -1381,7 +1426,11 @@ function meals(ctx: EconomyContext, state: Economy, world: World): void {
       continue;
     }
     // Sem a refeição de costume, come-se o que houver.
-    const item = [usual, ...(data.money.mealAlso ?? [])].find((i) => balanceOf(state.money, v.id) >= priceOf(data, i) && sellersNear(ctx, state, i, v).length) ?? usual;
+    const dishes = [usual, ...(data.money.mealAlso ?? [])].filter((i) => balanceOf(state.money, v.id) >= priceOf(data, i) && sellersNear(ctx, state, i, v).length);
+    // Quem tem folga evita repetir o prato de ontem, sem tirar das cozinhas o que é pouco.
+    const plenty = (i: ItemId) => i === usual || sellersNear(ctx, state, i, v).some((end) => available(data, state, end, i) >= SPARE_DISHES);
+    const other = dishes.find((i) => i !== mine.dish && balanceOf(state.money, v.id) >= VARY * priceOf(data, i) && plenty(i));
+    const item = other ?? dishes[0] ?? usual;
     const sellers = sellersNear(ctx, state, item, v);
     const seller = sellers.find((end) => distance(ctx.grid, v, endPoint(data, state, end)) !== null);
     // Quem busca longe cobra o frete de quem compra ali.
@@ -1399,11 +1448,16 @@ function meals(ctx: EconomyContext, state: Economy, world: World): void {
     pay(state.money, day, v.id, seller!.id, price, "refeição");
     state.stock[seller!.id]![item]!--;
     record(state, world.tick, item, -1, "consumo: refeição");
+    if (mine.dish && mine.dish !== item) mine.varied = day;
+    mine.dish = item;
     mine.last = day;
     mine.eaten++;
     mine.trying = null;
   }
 }
+
+/** Passos entre uma distribuição de serviço e outra; divide os intervalos usados dentro dela. */
+const ASSIGN_EVERY = 5;
 
 /** Um passo da economia, depois do movimento das pessoas. */
 export function tickEconomy(ctx: EconomyContext, state: Economy, world: World): void {
@@ -1441,6 +1495,8 @@ export function tickEconomy(ctx: EconomyContext, state: Economy, world: World): 
   tickQuarters(ctx, state, world);
   shopping(ctx, state, world);
   tickTravelers(ctx, state, world);
+  // Distribuir serviço é o que mais pesa na simulação: duas vezes por segundo bastam.
+  if (world.tick % ASSIGN_EVERY) return;
   // Sem ninguém livre no expediente não há o que distribuir: é o caso da noite inteira.
   const busy = new Set(state.jobs.map((j) => j.worker));
   if (!world.villagers.some((v) => !v.away && v.period === "trabalho" && !busy.has(v.id))) return;

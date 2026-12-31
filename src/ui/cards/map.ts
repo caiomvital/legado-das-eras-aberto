@@ -60,6 +60,7 @@ const AT: Record<Service, { orders: string[]; rows: string[] }> = {
   troca: { orders: [], rows: [] },
   descanso: { orders: [], rows: [] },
   loja: { orders: [], rows: [] },
+  prova: { orders: [], rows: [] },
 };
 
 /** A ficha de um ponto do lugar: só a parte da viagem que se faz ali. */

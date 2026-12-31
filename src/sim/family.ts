@@ -8,6 +8,7 @@ import { balanceOf, emit, pay, spend } from "./money";
 import { freshName, nameIn } from "./names";
 import type { Gear } from "./realm";
 import { chronicle, forget } from "./society";
+import type { Point } from "./grid";
 import { restart, type Villager, type World } from "./world";
 
 /** O que se sabe de quem não tem rotina escrita: quando nasceu e de quem veio. */
@@ -65,12 +66,56 @@ export function tellFamily(state: Economy, world: World, title: string, text: st
   state.alert = text;
 }
 
+const sideOfPerson = (ctx: EconomyContext, id: string) => ctx.data.workers.find((w) => w.id === id)?.side ?? 0;
+
+/** No Vau, uma vaga vira outra pessoa: um filho dali ou alguém que chega pela estrada. */
+export function renew(state: Economy, v: Villager, name: string, born: number, at: Point): void {
+  delete v.away;
+  delete v.travel;
+  delete v.stay;
+  Object.assign(v, { x: at.x, z: at.z, prevX: at.x, prevZ: at.z, errand: null });
+  restart(v);
+  (state.names ??= {})[v.id] = name;
+  state.gone = state.gone?.filter((id) => id !== v.id);
+  (state.kin ??= {})[v.id] = { born };
+  delete state.trades?.[v.id];
+  delete state.hair?.[v.id];
+  delete state.wears?.[v.id];
+  forget(state, v.id);
+  if (state.person?.relations) delete state.person.relations[v.id];
+}
+
+/** Alguém de fora ocupa a vaga de quem se foi. */
+export function newcomer(ctx: EconomyContext, state: Economy, world: World, v: Villager, at: Point): void {
+  const rules = ctx.data.life!, { day } = timeOfDay(world.tick);
+  renew(state, v, freshName(ctx, state, world, rules.newcomers, day), day - 24 * ctx.data.person!.daysPerYear, at);
+}
+
+/** Quem nasceu no Vau fica por lá, na casa dos pais, se houver vaga. */
+function stayHome(ctx: EconomyContext, state: Economy, world: World, child: Child, rng: Rng): boolean {
+  const parent = child.parents.map((id) => world.villagers.find((v) => v.id === id && !v.away && sideOfPerson(ctx, id) === 1)).find((v) => v);
+  if (!parent || child.parents.includes(HERO_ACCOUNT)) return false;
+  const slot = ctx.data.families?.map((id) => world.villagers.find((v) => v.id === id)!).find((v) => v.away && !state.sites.some((s) => s.resident === v.id) && !Object.keys(state.cargo[v.id] ?? {}).length);
+  if (!slot) return false;
+  const learned = child.parents.flatMap((p) => tradesOf(ctx.data, state, p));
+  renew(state, slot, child.name, child.born, parent);
+  if (parent.home) slot.home = { ...parent.home };
+  if (learned.length) (state.trades ??= {})[slot.id] = [learned[Math.floor(nextRandom(rng) * learned.length)]!];
+  child.slot = slot.id;
+  (state.hair ??= {})[slot.id] = state.hair?.[parent.id] ?? state.wears?.[parent.id] ?? parent.id;
+  const { day } = timeOfDay(world.tick);
+  pay(state.money, day, parent.id, slot.id, Math.min(ctx.data.life!.dowry, Math.floor(balanceOf(state.money, parent.id) / 3)), "começo de vida");
+  note(state, world.tick, "Vau das Pedras", `${child.name} cresceu e ficou no povoado.`);
+  return true;
+}
+
 /** Quem completa a idade passa a morar e trabalhar na vila. */
 export function growUp(ctx: EconomyContext, state: Economy, world: World, rng: Rng): void {
   const rules = ctx.data.life!;
   const { day } = timeOfDay(world.tick);
   for (const child of state.children ?? []) {
     if (child.slot || child.left || Math.floor((day - child.born) / ctx.data.person!.daysPerYear) < rules.adult) continue;
+    if (stayHome(ctx, state, world, child, rng)) continue;
     const slot = freeSlot(ctx, state, world);
     const ours = child.parents.includes(HERO_ACCOUNT);
     if (!slot) {
@@ -118,7 +163,8 @@ export function passAway(ctx: EconomyContext, state: Economy, world: World, v: V
   const relation = state.person?.relations?.[id];
   const close = !!relation?.married || !!childOf(state, id)?.parents.includes(HERO_ACCOUNT) || (relation?.trust ?? 0) >= ctx.data.social!.friend;
   if (leaving) spend(state.money, day, id, balanceOf(state.money, id), "mudança");
-  else pay(state.money, day, id, heir ?? ctx.data.money.treasury, balanceOf(state.money, id), "herança");
+  const inVau = sideOfPerson(ctx, id) === 1, purse = inVau ? ctx.data.government?.treasury ?? ctx.data.money.treasury : ctx.data.money.treasury;
+  if (!leaving) pay(state.money, day, id, heir ?? purse, balanceOf(state.money, id), "herança");
   if (leaving) state.society?.moved.push(id);
   delete v.stay;
   v.away = true;
@@ -126,7 +172,7 @@ export function passAway(ctx: EconomyContext, state: Economy, world: World, v: V
   (state.gone ??= []).push(id);
   let next: string | null = heir;
   // Sem ninguém no ofício, a notícia corre e alguém vem ocupar a vaga.
-  const missing = trades.filter((t) => vacant(ctx, state, world).includes(t));
+  const missing = inVau ? [] : trades.filter((t) => vacant(ctx, state, world).includes(t));
   if (missing.length) {
     const slot = freeSlot(ctx, state, world);
     if (slot) {
@@ -142,11 +188,23 @@ export function passAway(ctx: EconomyContext, state: Economy, world: World, v: V
     }
   }
   for (const [place, owner] of Object.entries(state.owners)) {
-    if (owner === id) state.owners[place] = next ?? ctx.data.money.treasury;
+    if (owner === id) state.owners[place] = next ?? purse;
+  }
+  // A casa do Vau fica com o filho que morava nela; vazia, traz outra pessoa.
+  const house = state.sites.find((s) => s.resident === id);
+  if (house) {
+    const home = v.home, child = state.children?.find((c) => c.parents.includes(id) && c.slot && c.slot !== HERO_ACCOUNT && !state.sites.some((s) => s.resident === c.slot) && ctx.data.families?.includes(c.slot))?.slot;
+    delete house.resident;
+    delete v.home;
+    if (child && home) {
+      house.resident = child;
+      world.villagers.find((o) => o.id === child)!.home = home;
+    }
   }
   state.couples = (state.couples ?? []).filter((c) => c.a !== id && c.b !== id);
   if (state.rule?.case?.who === id) delete state.rule.case;
   if (state.rule?.rival?.id === id) delete state.rule.rival;
+  if (state.rule?.steward?.id === id) delete state.rule.steward;
   const child = childOf(state, id);
   if (child) {
     delete child.slot;

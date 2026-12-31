@@ -6,6 +6,7 @@ import { createGrid, inBounds, isWalkable, setBlocked, type Point } from "../sim
 import { reachableCells } from "../sim/path";
 import type { Biome } from "./criaturas";
 import type { Area, PlaceMap, ThingKind } from "./lugares";
+import { RUIN_RECIPES } from "./ruinas-receitas";
 import { MAP_SIZE, seeded, type Ground } from "./vila";
 
 /** Números provisórios dos campos. */
@@ -43,6 +44,10 @@ export interface FieldMap extends PlaceMap {
   plants: Find[];
   /** Onde o chefe espera; só no segundo mapa. */
   boss: Point | null;
+  /** Id da ruína, quando não é um campo comum. */
+  ruin?: string;
+  /** Por dentro de paredes: escuro em volta. */
+  closed?: true;
 }
 
 type Side = "n" | "s" | "w" | "e";
@@ -183,6 +188,13 @@ function draft(id: string, biome: Biome, seed: number, fill: Ground, around: Pla
       map.folk.push({ id, name, role, at: { x: x + 0.5, z: z + 0.5 }, line, lines });
       area({ x: x - 1, z: z - 1, w: 3, d: 3 }, mark);
     },
+    /** Pedra da prova de uma ruína; `n` diz qual. */
+    trial(n: number, name: string, x: number, z: number) {
+      b.pocket(x + 0.5, z + 1, 2);
+      b.thing("prova", x, z);
+      area({ x: x - 1, z, w: 3, d: 3 }, mark);
+      map.spots.push({ id: `prova${n}`, service: "prova", ref: String(n), name, access: { x: x + 0.5, z: z + 1.5 }, area: { x, z, w: 1, d: 1 }, height: 1.4 });
+    },
     boss(x: number, z: number) {
       map.boss = { x: x + 0.5, z: z + 0.5 };
       area({ x: x - 1, z: z - 1, w: 3, d: 3 }, mark);
@@ -195,7 +207,7 @@ function draft(id: string, biome: Biome, seed: number, fill: Ground, around: Pla
       if (service === "mundi") for (const q of [p - 2, p + 1]) b.thing("portico", ...(upright ? [Math.floor(post.x - (far ? 1 : 0)), q] as const : [q, Math.floor(post.z - (far ? 1 : 0))] as const));
       map.spots.push({
         id: `${service}${map.spots.length}`, service, access, height: 2.4,
-        name: service === "mundi" ? "Estrada para fora" : map.deep ? "Volta para a entrada do campo" : "Caminho para o fundo do campo",
+        name: service === "mundi" ? "Estrada para fora" : map.deep ? "Volta para a entrada" : id.startsWith("ruina") ? "Passagem para o fundo" : "Caminho para o fundo do campo",
         area: upright ? { x: far, z: p - 1, w: 1, d: 2 } : { x: p - 1, z: far, w: 2, d: 1 },
         ...(to && { to: { map: to.map, at: inside(to.edge, 3.5) } }),
       });
@@ -233,7 +245,10 @@ function draft(id: string, biome: Biome, seed: number, fill: Ground, around: Pla
 }
 
 type Draft = ReturnType<typeof draft>;
-interface Recipe {
+export interface Recipe {
+  /** Ruína: id próprio, sem saída pelo fundo. */
+  ruin?: string;
+  closed?: boolean;
   biome: Biome;
   fill: Ground;
   around: PlaceMap["around"];
@@ -241,7 +256,7 @@ interface Recipe {
   gate: Edge;
   door: Edge;
   back: Edge;
-  out: Edge;
+  out?: Edge;
   first(b: Draft): void;
   second(b: Draft): void;
 }
@@ -669,35 +684,39 @@ const RECIPES: Recipe[] = [
 ];
 
 function build(recipe: Recipe, deep: boolean, index: number): FieldMap {
-  const id = `campo_${recipe.biome}`, second = `${id}_2`;
+  const id = recipe.ruin ?? `campo_${recipe.biome}`, second = `${id}_2`;
   const b = draft(deep ? second : id, recipe.biome, 900 + index * 2 + (deep ? 1 : 0), recipe.fill, recipe.around);
   if (deep) {
     b.exit("passagem", recipe.back, { map: id, edge: recipe.door });
-    b.exit("mundi", recipe.out);
+    if (recipe.out) b.exit("mundi", recipe.out);
     recipe.second(b);
   } else {
     b.exit("mundi", recipe.gate);
     b.exit("passagem", recipe.door, { map: second, edge: recipe.back });
     recipe.first(b);
   }
-  return b.map;
+  return { ...b.map, ...(recipe.ruin && { ruin: recipe.ruin }), ...(recipe.closed && { closed: true as const }) };
 }
 
 export const FIELD_IDS: string[] = RECIPES.map((r) => `campo_${r.biome}`);
 export const FIELD_MAP_IDS: string[] = FIELD_IDS.flatMap((id) => [id, `${id}_2`]);
 
+export const RUIN_MAP_IDS: string[] = RUIN_RECIPES.flatMap((r) => [r.ruin!, `${r.ruin}_2`]);
+const ALL_RECIPES = [...RECIPES, ...RUIN_RECIPES];
+const ALL_MAP_IDS = [...FIELD_MAP_IDS, ...RUIN_MAP_IDS];
+
 const built = new Map<string, FieldMap>();
 /** O mapa pronto, montado na primeira visita; undefined se o id não é de campo. */
 export function fieldMap(id: string): FieldMap | undefined {
-  const index = FIELD_MAP_IDS.indexOf(id);
+  const index = ALL_MAP_IDS.indexOf(id);
   if (index < 0) return undefined;
   let map = built.get(id);
-  if (!map) built.set(id, (map = build(RECIPES[index >> 1]!, index % 2 === 1, index >> 1)));
+  if (!map) built.set(id, (map = build(ALL_RECIPES[index >> 1]!, index % 2 === 1, index >> 1)));
   return map;
 }
 
 export const isField = (map: PlaceMap): map is FieldMap => "biome" in map && "chests" in map;
 
 /** Baús e colheitas de um mapa, ou de todos. */
-export const chestsOf = (mapId?: string): Find[] => (mapId ? [mapId] : FIELD_MAP_IDS).flatMap((id) => fieldMap(id)?.chests ?? []);
-export const plantsOf = (mapId?: string): Find[] => (mapId ? [mapId] : FIELD_MAP_IDS).flatMap((id) => fieldMap(id)?.plants ?? []);
+export const chestsOf = (mapId?: string): Find[] => (mapId ? [mapId] : ALL_MAP_IDS).flatMap((id) => fieldMap(id)?.chests ?? []);
+export const plantsOf = (mapId?: string): Find[] => (mapId ? [mapId] : ALL_MAP_IDS).flatMap((id) => fieldMap(id)?.plants ?? []);

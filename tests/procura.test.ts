@@ -58,7 +58,7 @@ describe("moradores às compras", () => {
         // Quem perdeu o almoço pode cear sem folga.
         if (job.why === "ceia") continue;
         const left = state.money.balances[job.worker]! - data.items[job.item]!.price!;
-        expect(left).toBeGreaterThanOrEqual(data.leisure.tastes[job.worker]!.keep);
+        expect(left).toBeGreaterThanOrEqual((data.leisure.tastes[job.worker] ?? data.leisure.common!).keep);
       }
     }
     expect(seen.size).toBeGreaterThan(3);

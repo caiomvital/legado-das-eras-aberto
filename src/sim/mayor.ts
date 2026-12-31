@@ -7,6 +7,7 @@ import { isFounded } from "./colony";
 import { funds, occupy, priceOf, type Economy, type EconomyContext, type Site } from "./economy";
 import { note } from "./knowledge";
 import { balanceOf, emit, pay, type Account } from "./money";
+import { plan } from "./planner";
 import { nextRandom } from "./rng";
 import { restart, type World } from "./world";
 
@@ -33,6 +34,10 @@ export interface Mayor {
   /** Dia em que uma herança chega; 0 se não há. */
   inheritance: number;
   order: "estrada" | null;
+  /** Crescer por conta própria, com a verba do tesouro. */
+  plan?: boolean;
+  /** O que decidiu por último, e por quê. */
+  next?: string;
   /** Último dia em que as contas da manhã foram feitas. */
   day: number;
   since?: number;
@@ -42,6 +47,9 @@ export interface Mayor {
   /** Cartas a caminho. */
   letters?: { written: number; arrives: number; text: string }[];
 }
+
+/** Salários guardados antes de qualquer obra do plano. */
+const RESERVE_DAYS = 5;
 
 const hash = (text: string) => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0, 0x811c9dc5);
 
@@ -62,7 +70,7 @@ export function appoint(ctx: EconomyContext, state: Economy, world: World, id: s
   const [low, high] = gov.skim;
   const skim = low + Math.floor(nextRandom(rng) * (high - low + 1));
   const inheritance = nextRandom(rng) < candidate.inherit ? day + 2 : 0;
-  state.mayor = { id, honest, skim, inheritance, order: state.mayor?.order ?? null, day: day - 1, since: day };
+  state.mayor = { id, honest, skim, inheritance, order: state.mayor?.order ?? null, ...(state.mayor?.plan && { plan: true }), day: day - 1, since: day };
 
   delete person.away;
   const [, end] = road.ends;
@@ -78,11 +86,18 @@ export function orderRoad(state: Economy): boolean {
   return true;
 }
 
-export function deposit(ctx: EconomyContext, state: Economy, world: World, from: Account): boolean {
+/** Passa o crescimento do povoado ao prefeito, ou o toma de volta. */
+export function delegate(state: Economy): boolean {
+  if (!state.mayor) return false;
+  state.mayor.plan = !state.mayor.plan;
+  delete state.mayor.next;
+  return true;
+}
+
+export function deposit(ctx: EconomyContext, state: Economy, world: World, from: Account, amount = ctx.data.government?.deposit ?? 0): boolean {
   const gov = ctx.data.government;
   if (!gov || !isFounded(state) || funds(ctx.data, state, from) < 1) return false;
-  const amount = Math.min(gov.deposit, funds(ctx.data, state, from));
-  pay(state.money, timeOfDay(world.tick).day, from, gov.treasury, amount, "depósito");
+  pay(state.money, timeOfDay(world.tick).day, from, gov.treasury, Math.min(amount, funds(ctx.data, state, from)), "depósito");
   return true;
 }
 
@@ -157,6 +172,8 @@ export function govern(ctx: EconomyContext, state: Economy, world: World): void 
   if (mayor.order && !open && next && funds(ctx.data, state, gov.treasury) >= costOf(ctx, road.blueprint)) {
     place(ctx, state, road.blueprint, next.x, next.z, gov.treasury);
   }
+  // A estrada pedida vem antes de crescer.
+  if (mayor.plan && !(mayor.order && next)) mayor.next = plan(ctx, state, world, gov.treasury, RESERVE_DAYS * gov.salary);
   if (!siteAt(state, house.x, house.z) && funds(ctx.data, state, mayor.id) >= house.savings && !occupied(ctx, state, world, house.blueprint, house.x, house.z)) {
     place(ctx, state, house.blueprint, house.x, house.z, mayor.id);
   }
@@ -174,8 +191,9 @@ function letter(ctx: EconomyContext, state: Economy, tick: number): string {
   const treasury = balanceOf(state.money, gov.treasury);
   const road = `Calçamos ${roadDone(ctx, state)} de ${gov.road.spots.length} trechos.`;
   const house = !!siteAt(state, gov.house.x, gov.house.z);
+  const work = mayor.plan && mayor.next ? ` ${mayor.next}.` : "";
   if (mayor.honest) {
-    return `${road} Restam ${treasury} moedas no tesouro.` + (house && mayor.inherited ? " Recebi uma herança e vou levantar uma casa." : "");
+    return `${road}${work} Restam ${treasury} moedas no tesouro.` + (house && mayor.inherited ? " Recebi uma herança e vou levantar uma casa." : "");
   }
   const claim = nextRandom(rng) < 0.5
     ? `${road} Restam ${treasury + Math.round((mayor.diverted ?? 0) * 0.7)} moedas no tesouro.`

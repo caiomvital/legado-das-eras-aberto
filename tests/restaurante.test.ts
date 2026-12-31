@@ -42,12 +42,19 @@ describe("restaurante", () => {
 
   it("quem pode varia de mesa, e ninguém ceia duas vezes na mesma noite", () => {
     const s = setup();
-    emit(s.state.money, 1, "tome", 300, "teste");
-    s.run(9);
-    const nights = s.state.money.ledger.filter((t) => t.from === "tome" && ["ceia", "jantar fora"].includes(t.reason));
-    expect(new Set(nights.map((t) => t.reason)).size).toBe(2);
-    const byDay = new Map<number, number>();
-    for (const t of nights) byDay.set(t.day, (byDay.get(t.day) ?? 0) + t.amount);
-    expect(Math.max(...byDay.values())).toBeLessThanOrEqual(10);
+    for (let day = 1; day <= 14; day++) {
+      for (const id of ["tome", "lia"]) emit(s.state.money, day, id, 40, "teste");
+      s.run(1);
+    }
+    // Todos os moradores, para não depender da sorte de um só: quem chega tarde acha a mesa vazia.
+    const tables = new Map<string, Set<string>>(), nights = new Map<string, number>();
+    for (const t of s.state.money.ledger) {
+      if (!t.from || t.from.startsWith("viajante") || !["ceia", "jantar fora"].includes(t.reason)) continue;
+      tables.set(t.from, (tables.get(t.from) ?? new Set()).add(t.reason));
+      // O dia 0 é o resumo dos lançamentos antigos.
+      if (t.day) nights.set(`${t.from}/${t.day}`, (nights.get(`${t.from}/${t.day}`) ?? 0) + 1);
+    }
+    expect([...tables.values()].filter((kinds) => kinds.size === 2).length).toBeGreaterThan(1);
+    expect(Math.max(...nights.values())).toBe(1);
   });
 });

@@ -153,7 +153,7 @@ export class Jogador {
   /** Um clique aqui seria um passo no chão (não em botão, pessoa ou construção)? */
   chao(x, y) {
     // O navegador do celular puxa para um botão o toque que cai ao lado dele.
-    const folga = this.toque ? 16 : 0;
+    const folga = this.toque ? 36 : 0;
     return this.page.evaluate(([x, y, folga]) => {
       const livre = (dx, dy) => document.elementFromPoint(x + dx, y + dy)?.id === "cena";
       if (![[0, 0], [folga, 0], [-folga, 0], [0, folga], [0, -folga]].every(([dx, dy]) => livre(dx, dy))) return false;
@@ -243,6 +243,8 @@ export class Jogador {
     };
     for (let t = 0; t < tentativas; t++) {
       if (await chegou()) return true;
+      // Um toque ao lado do botão de conversa pode reabri-la: fecha e segue.
+      if (this.toque && (await this.texto(".dialogo")) && (await this.page.$('[data-choice="fechar"]'))) await this.botao('[data-choice="fechar"]');
       const goal = typeof alvo === "function" ? await alvo() : alvo;
       const before = (await this.estado()).hero;
       const from = await this.tela(before);
@@ -252,6 +254,18 @@ export class Jogador {
         for (const [dx, dy] of [[0, 0], [0, 24], [24, 0], [-24, 0], [0, -24]]) {
           const x = from.x + (to.x - from.x) * f + dx;
           const y = from.y + (to.y - from.y) * f + dy;
+          if (!(await this.chao(x, y))) continue;
+          await this.clicar(x, y, 1);
+          clicked = true;
+          break;
+        }
+        if (clicked) break;
+      }
+      // Cercado de gente e botões, um jogador toca em qualquer chão livre na direção certa.
+      const lean = Math.atan2(to.y - from.y, to.x - from.x);
+      for (const far of clicked ? [] : [70, 110, 150]) {
+        for (const turn of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) {
+          const x = from.x + Math.cos(lean + turn) * far, y = from.y + Math.sin(lean + turn) * far;
           if (!(await this.chao(x, y))) continue;
           await this.clicar(x, y, 1);
           clicked = true;
@@ -331,6 +345,19 @@ export class Jogador {
   }
 
   /** Pinça com dois dedos no meio da tela; fator > 1 aproxima. */
+  /** Arrasta a vista com um dedo, em pixels. */
+  async arrastar(dx, dy) {
+    const { width, height } = this.page.viewportSize();
+    const cdp = await this.context.newCDPSession(this.page);
+    const touch = (type, n) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: width / 2 + dx * (n - 0.5), y: height / 2 + dy * (n - 0.5), id: 0 }] });
+    await touch("touchStart", 0);
+    for (let i = 1; i <= 6; i++) await touch("touchMove", i / 6);
+    await touch("touchEnd");
+    await cdp.detach();
+    await this.quadros(3);
+  }
+
   async pinca(fator) {
     const { width, height } = this.page.viewportSize();
     const cdp = await this.context.newCDPSession(this.page);

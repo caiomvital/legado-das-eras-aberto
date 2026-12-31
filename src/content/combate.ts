@@ -33,6 +33,8 @@ export const COMBAT = {
   maxAllies: 2,
   /** Chance de cada companheiro segurar um golpe no lugar do herói. */
   cover: 0.2,
+  /** À noite estas criaturas batem mais forte. */
+  night: { power: 1.2, bodies: ["lobo", "morcego", "espirito", "aranha"] },
   flee: { base: 0.6, perSpeed: 0.08, retry: 0.15, min: 0.3, max: 0.95 },
 };
 
@@ -58,9 +60,11 @@ export interface Skill {
   /** Multiplica o golpe; 0 quando não fere. */
   power: number;
   element?: Element;
-  effect?: "veneno" | "atordoar" | "roubar" | "curar";
-  /** Só o Eco: magia, ignora a guarda e responde uma vez por luta. */
+  effect?: "veneno" | "atordoar" | "roubar" | "curar" | "ouro" | "jura" | "lembrar" | "avos";
+  /** Magia: ignora a guarda e responde uma vez por luta. O Eco vem das pedras; as outras, das ruínas. */
   magic?: true;
+  /** Parte da vida máxima que custa. */
+  toll?: number;
   note: string;
 }
 
@@ -76,7 +80,15 @@ export const SKILLS: Skill[] = [
   { id: "cascalho", name: "Chuva de Cascalho", rank: 10, cost: 6, target: "todos", power: 0.9, element: "terra", note: "Terra em todo o grupo." },
   { id: "espelho", name: "Espelho ao Sol", rank: 12, cost: 6, target: "todos", power: 0.9, element: "luz", note: "Luz em todo o grupo." },
   { id: "arremate", name: "Arremate", rank: 14, cost: 6, target: "um", power: 2.3, note: "Um golpe só, com tudo." },
+  { id: "voz_mare", name: "Voz da Maré", rank: 1, cost: 4, target: "todos", power: 0.8, effect: "atordoar", magic: true, note: "Magia. Uma onda de som em todo o grupo; pode atordoar." },
+  { id: "voz_avos", name: "Voz dos Avós", rank: 1, cost: 4, target: "eu", power: 0, effect: "avos", magic: true, note: "Magia. Recupera vida, e o grupo todo ataca na hora." },
+  { id: "mao_ouro", name: "Mão de Ouro", rank: 1, cost: 3, target: "um", power: 0.8, effect: "ouro", magic: true, note: "Magia. Tira da criatura o que ela tem de mais raro." },
+  { id: "lembranca", name: "Lembrança", rank: 1, cost: 4, target: "eu", power: 0, effect: "lembrar", magic: true, note: "Magia. A vida volta a ser a de duas rodadas atrás." },
+  { id: "chama_paga", name: "Chama Paga", rank: 1, cost: 2, target: "um", power: 2.8, element: "fogo", toll: 0.12, magic: true, note: "Magia. Fogo enorme, pago com a sua vida." },
+  { id: "palavra_gelo", name: "Palavra de Gelo", rank: 1, cost: 4, target: "um", power: 1.2, element: "gelo", effect: "jura", magic: true, note: "Magia. Gelo no inimigo e metade do dano em você por três rodadas." },
 ];
+/** Números das magias das ruínas. */
+export const MAGIC = { avos: 0.3, shield: 3, back: 2 };
 export const HEAL_SHARE = 0.25;
 
 /** Amuleto: `power` é porcentagem (sorte, encontros) ou pontos de velocidade (agilidade). */

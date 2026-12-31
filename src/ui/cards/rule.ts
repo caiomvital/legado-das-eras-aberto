@@ -15,6 +15,7 @@ export function ruleCard(data: EconomyData, economy: Economy, world: World): Hud
     ["Cofre da vila", `${balanceOf(economy.money, data.money.treasury)} moedas`],
     ["Aprovação", `${rule.approval}% · abaixo de ${RULE.keep}% você perde o cargo`],
     ["Próxima avaliação", `em ${Math.max(0, rule.review - day)} dia(s)`],
+    ...(rule.steward ? [["Regente", `${economy.names?.[rule.steward.id] ?? data.workers.find((w) => w.id === rule.steward!.id)?.name} decide por você desde o dia ${rule.steward.since}`] as [string, string]] : []),
     ["Imposto", `${RULE.taxes[rule.tax]!.name} (${Math.round(RULE.taxes[rule.tax]!.share * 100)}% das vendas do dia)`],
     ["Seu salário", `${RULE.stipends[rule.stipend]!.coins} por dia`],
     ["Serviços", rule.services.map((id) => RULE.services[id]!.name).join(" · ") || "nenhum"],
@@ -32,6 +33,9 @@ export function ruleCard(data: EconomyData, economy: Economy, world: World): Hud
   if (rule.rival) rows.push(["Disputa", `${name(rule.rival.id)} quer o cargo: fique com ${rule.rival.appeal}% ou mais até a avaliação`]);
   if (rule.last) rows.push(["Último fechamento", `entrou ${rule.last.taxes}, saiu ${rule.last.spent}${rule.last.short ? " · faltou dinheiro" : ""}`]);
   const actions = [
+    { id: "quotas:0/", label: "Dividir os materiais" },
+    { id: "crown:x", label: economy.crown?.name ?? "Virar um reino" },
+    ...(rule.steward ? [{ id: "resume:x", label: "Reassumir o governo" }] : [{ id: "life:x", label: "Deixar com alguém" }]),
     ...(open ? Object.entries(RULE.cases[open.kind]!.choices).map(([id, c]) => ({ id: `judge:${id}`, label: c.fine ? `${c.label} (${c.fine})` : c.label })) : []),
     ...(rule.rival && !rule.rival.campaigned ? [{ id: "campaign:x", label: `Fazer campanha (${RULE.rival.campaign} suas)` }] : []),
     ...RULE.taxes.map((t, i) => ({ id: `tax:${i}`, label: `Imposto ${t.name}` })).filter((_, i) => i !== rule.tax),
@@ -42,5 +46,5 @@ export function ruleCard(data: EconomyData, economy: Economy, world: World): Hud
     ...(economy.atlas ? pactTargets(economy.atlas) : []).map((l) => ({ id: `pact:${l.id}`, label: `Acordo com ${l.name} (${RULE.pact} do cofre)` })),
     { id: "feast:x", label: `Dar uma festa (${RULE.feast.cost} do cofre)` },
   ];
-  return { id: "governo", title: "Governo da vila", subtitle: "você", follow: false, cancel: false, rows, actions };
+  return { id: "governo", title: "Governo da vila", subtitle: "você", follow: false, cancel: false, rows, actions, bars: [["Aprovação", rule.approval]] };
 }

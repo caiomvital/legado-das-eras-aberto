@@ -89,7 +89,8 @@ describe("moedas", () => {
   });
 
   it("sem moedas na vila, a obra espera e explica", () => {
-    const s = setup({ serraria: { tabua: 3 } });
+    // A marcenaria também compra tábuas: é preciso haver de sobra.
+    const s = setup({ serraria: { tabua: 12 } });
     pay(s.economy.money, 1, "vila", "patio", s.coins("vila"), "teste");
     expect(s.order()).toBeNull();
     s.run(900);

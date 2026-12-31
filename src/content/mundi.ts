@@ -11,7 +11,7 @@ export interface MapNode {
   /** Posição no plano do mapa. */
   x: number;
   z: number;
-  /** Campos: o bioma e o nível sugerido. */
+  /** Campos e ruínas: o bioma e o nível sugerido. */
   biome?: Biome;
   level?: number;
   /** Uma frase para a ficha. */
@@ -50,6 +50,12 @@ export const NODES: MapNode[] = [
   { id: "campo_montanha", name: "Serra do Vento Partido", kind: "campo", biome: "montanha", level: 12, x: 96, z: 36, note: "Subida longa, com vento que derruba." },
   { id: "campo_deserto", name: "Areal do Meio-Dia", kind: "campo", biome: "deserto", level: 15, x: 116, z: 69, note: "Dunas sem sombra. Leve água." },
   { id: "campo_neve", name: "Planalto da Geada", kind: "campo", biome: "neve", level: 18, x: 122, z: 21, note: "Neve funda o ano inteiro." },
+  { id: "ruina_aguas", name: "Templo Alagado", kind: "ruina", biome: "costa", level: 8, x: 43, z: 86, note: "Colunas que saem da água na maré baixa." },
+  { id: "ruina_caminho", name: "Mata que Muda", kind: "ruina", biome: "floresta", level: 6, x: 28, z: 21, note: "Quem entra jura que as árvores trocam de lugar." },
+  { id: "ruina_ouro", name: "Casa do Rei Farto", kind: "ruina", biome: "caverna", level: 10, x: 80, z: 14, note: "Uma porta dourada no pé do morro." },
+  { id: "ruina_balanca", name: "Casa dos Nomes", kind: "ruina", biome: "pantano", level: 12, x: 72, z: 66, note: "Pedras com nomes, muitas mais do que casas." },
+  { id: "ruina_sol", name: "Degraus do Meio-Dia", kind: "ruina", biome: "deserto", level: 16, x: 105, z: 76, note: "Uma escada enorme que não leva a nada, só ao sol." },
+  { id: "ruina_inverno", name: "Salão da Palavra Dada", kind: "ruina", biome: "neve", level: 18, x: 111, z: 14, note: "Um telhado de gelo e uma porta alta demais." },
 ];
 
 export const TRAILS: Trail[] = [
@@ -68,6 +74,12 @@ export const TRAILS: Trail[] = [
   { a: "campo_montanha", b: "campo_neve", hours: 24, bend: -4 },
   { a: "campo_neve", b: "semmoeda", hours: 36, bend: -5 },
   { a: "campo_deserto", b: "semmoeda", hours: 30, bend: 4 },
+  { a: "campo_costa", b: "ruina_aguas", hours: 3, bend: 1 },
+  { a: "campo_floresta", b: "ruina_caminho", hours: 3, bend: 1 },
+  { a: "campo_caverna", b: "ruina_ouro", hours: 4, bend: 1 },
+  { a: "campo_pantano", b: "ruina_balanca", hours: 5, bend: 1 },
+  { a: "campo_deserto", b: "ruina_sol", hours: 6, bend: 1 },
+  { a: "campo_neve", b: "ruina_inverno", hours: 6, bend: 1 },
 ];
 
 /** Terra firme: manchas ovais somadas; as baías cortam por cima. */
