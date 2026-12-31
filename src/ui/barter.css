@@ -1,0 +1,129 @@
+/* Tela de troca do reino sem moeda: areia, pano e água. */
+.escambo {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  box-sizing: border-box;
+  background: rgb(30 40 60 / 45%);
+  color: #1f2350;
+  font: 14px "Trebuchet MS", "Segoe UI", sans-serif;
+  touch-action: manipulation;
+}
+
+.escambo .caixa {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 860px);
+  max-height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  border: 3px solid #2b1b22;
+  border-radius: 10px;
+  background: #fbf0d0;
+  box-shadow: inset 0 0 0 2px #22a8a0;
+  overflow: hidden;
+}
+
+.escambo header {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  flex: none;
+  padding: 8px 12px;
+  background: #22a8a0;
+  border-bottom: 3px solid #2b1b22;
+  color: #10263a;
+}
+
+.escambo h2 { flex: 1; margin: 0; font-size: 18px; line-height: 1.2; }
+.escambo .confianca { padding: 3px 8px; border-radius: 6px; background: #fff8e6; color: #1f2350; font-size: 13px; }
+.escambo p { margin: 0; }
+.escambo .escambo-fala { flex: none; padding: 8px 14px 0; font-size: 16px; }
+.escambo .gosto { flex: none; padding: 2px 14px 8px; font-size: 13px; color: #5a4650; }
+
+.escambo .trocas {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 8px;
+  padding: 4px 12px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.escambo article {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border: 2px solid #2b1b22;
+  border-radius: 8px;
+  background: #fff8e6;
+}
+
+.escambo article.pronta { background: #fff3b8; }
+.escambo article.trancada { border-style: dashed; background: #eee4cc; }
+.escambo article.encomenda { grid-column: 1 / -1; background: #d9f0ec; }
+.escambo h3 { margin: 0; font-size: 15px; }
+.escambo .linha { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.escambo .rotulo { display: block; margin-bottom: 3px; font-size: 12px; color: #5a4650; }
+.escambo ul { display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 0; list-style: none; }
+
+.escambo li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 6px;
+  padding: 3px 6px;
+  border-left: 4px solid #2c6e2f;
+  background: rgb(255 255 255 / 60%);
+  line-height: 1.25;
+}
+
+.escambo li.falta { border-color: #b3261e; background: #fbdcd4; }
+.escambo li.falta small { color: #9c1c14; font-weight: bold; }
+.escambo li.vem { border-color: #1c7a86; }
+.escambo li small { font-size: 12px; white-space: nowrap; }
+.escambo .motivo { color: #7a2a20; font-size: 12px; }
+.escambo .vazio { grid-column: 1 / -1; padding: 20px 8px; text-align: center; }
+
+section.escambo button.fazer,
+section.escambo button.fechar {
+  min-height: 42px;
+  padding: 4px 14px;
+  border: 2px solid #2b1b22;
+  border-radius: 8px;
+  background: #fff8e6;
+  color: #1f2350;
+  font: bold 15px "Trebuchet MS", "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+
+section.escambo button.fazer { background: #ffd45a; }
+section.escambo button:disabled { background: #e6dcc4; color: #6d6470; cursor: default; }
+.escambo button:focus-visible { outline: 3px solid #3a6fd8; outline-offset: 1px; }
+
+@media (max-width: 620px) {
+  .escambo { padding: 6px; }
+  .escambo header { flex-wrap: wrap; }
+  .escambo .confianca { order: 3; width: 100%; box-sizing: border-box; }
+  .escambo .trocas { grid-template-columns: minmax(0, 1fr); padding: 4px 8px 8px; }
+}
+
+/* Celular deitado: menos cabeçalho, mais trocas. */
+@media (max-height: 500px) {
+  .escambo { padding: 4px; }
+  .escambo header { padding: 3px 10px; }
+  .escambo .escambo-fala { padding-top: 4px; font-size: 14px; }
+  .escambo .gosto { padding-bottom: 4px; }
+  /* A encomenda põe o botão ao lado, para as trocas aparecerem logo. */
+  .escambo article.encomenda { flex-flow: row wrap; align-items: end; }
+  .escambo .encomenda :is(h3, p) { width: 100%; }
+}

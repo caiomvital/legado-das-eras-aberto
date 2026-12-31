@@ -1,0 +1,30 @@
+# Dependências e build
+node_modules/
+dist/
+dist-*/
+e2e/relatorio/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Credenciais e variáveis de ambiente
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.json
+.npmrc
+
+# Dados locais
+*.log
+*.zip
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.claude/settings.local.json
+tests/.tempos.json

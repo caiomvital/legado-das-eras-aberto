@@ -1,0 +1,1058 @@
+{
+  "schemaVersion": 1,
+  "status": "prototype-review",
+  "body": "adult_male_v0_1",
+  "animation": "walk",
+  "frameWidth": 192,
+  "frameHeight": 200,
+  "frameMs": 120,
+  "framesPerRow": 8,
+  "rowOrder": [
+    "NO",
+    "NE",
+    "SO",
+    "SE"
+  ],
+  "pivotPx": [
+    96,
+    162
+  ],
+  "origin": "top-left",
+  "axis": "x-right/y-down",
+  "coordinateConvention": "integer pixel indices; raw point rounded then floor /3; mirror x=191-x",
+  "headSourcePoint": [
+    150,
+    55
+  ],
+  "review": {
+    "NO": "V3 aprovada",
+    "NE": "Caminhada aprovada no teste 5",
+    "SO": "Caminhada aprovada no teste 4",
+    "SE": "Caminhada aprovada no teste 5"
+  },
+  "anchorsStatus": {
+    "head": "approved visually by Caio · 2026-12-30",
+    "torso": "provisional",
+    "handNear": "provisional; SO estimated source palm",
+    "handFar": "provisional",
+    "footNear": "provisional ankle/foot pivot",
+    "footFar": "provisional ankle/foot pivot"
+  },
+  "frames": {
+    "NO": [
+      {
+        "frame": 0,
+        "points": {
+          "footFar": [
+            116,
+            155
+          ],
+          "handFar": [
+            115,
+            123
+          ],
+          "footNear": [
+            75,
+            160
+          ],
+          "handNear": [
+            75,
+            132
+          ],
+          "head": [
+            96,
+            37
+          ],
+          "torso": [
+            94,
+            113
+          ]
+        },
+        "lastOpaqueY": 168
+      },
+      {
+        "frame": 1,
+        "points": {
+          "footFar": [
+            117,
+            150
+          ],
+          "handFar": [
+            115,
+            124
+          ],
+          "footNear": [
+            79,
+            162
+          ],
+          "handNear": [
+            73,
+            133
+          ],
+          "head": [
+            95,
+            38
+          ],
+          "torso": [
+            93,
+            114
+          ]
+        },
+        "lastOpaqueY": 170
+      },
+      {
+        "frame": 2,
+        "points": {
+          "footFar": [
+            112,
+            146
+          ],
+          "handFar": [
+            116,
+            121
+          ],
+          "footNear": [
+            83,
+            164
+          ],
+          "handNear": [
+            70,
+            130
+          ],
+          "head": [
+            95,
+            36
+          ],
+          "torso": [
+            93,
+            112
+          ]
+        },
+        "lastOpaqueY": 172
+      },
+      {
+        "frame": 3,
+        "points": {
+          "footFar": [
+            104,
+            146
+          ],
+          "handFar": [
+            119,
+            120
+          ],
+          "footNear": [
+            87,
+            166
+          ],
+          "handNear": [
+            67,
+            128
+          ],
+          "head": [
+            95,
+            35
+          ],
+          "torso": [
+            93,
+            111
+          ]
+        },
+        "lastOpaqueY": 174
+      },
+      {
+        "frame": 4,
+        "points": {
+          "footFar": [
+            100,
+            147
+          ],
+          "handFar": [
+            121,
+            121
+          ],
+          "footNear": [
+            91,
+            168
+          ],
+          "handNear": [
+            66,
+            128
+          ],
+          "head": [
+            96,
+            37
+          ],
+          "torso": [
+            94,
+            113
+          ]
+        },
+        "lastOpaqueY": 176
+      },
+      {
+        "frame": 5,
+        "points": {
+          "footFar": [
+            104,
+            149
+          ],
+          "handFar": [
+            121,
+            123
+          ],
+          "footNear": [
+            88,
+            163
+          ],
+          "handNear": [
+            68,
+            130
+          ],
+          "head": [
+            96,
+            38
+          ],
+          "torso": [
+            95,
+            114
+          ]
+        },
+        "lastOpaqueY": 174
+      },
+      {
+        "frame": 6,
+        "points": {
+          "footFar": [
+            108,
+            151
+          ],
+          "handFar": [
+            120,
+            121
+          ],
+          "footNear": [
+            81,
+            159
+          ],
+          "handNear": [
+            71,
+            130
+          ],
+          "head": [
+            96,
+            36
+          ],
+          "torso": [
+            95,
+            112
+          ]
+        },
+        "lastOpaqueY": 168
+      },
+      {
+        "frame": 7,
+        "points": {
+          "footFar": [
+            112,
+            153
+          ],
+          "handFar": [
+            117,
+            121
+          ],
+          "footNear": [
+            76,
+            158
+          ],
+          "handNear": [
+            74,
+            130
+          ],
+          "head": [
+            96,
+            35
+          ],
+          "torso": [
+            95,
+            111
+          ]
+        },
+        "lastOpaqueY": 167
+      }
+    ],
+    "NE": [
+      {
+        "frame": 0,
+        "points": {
+          "footFar": [
+            75,
+            155
+          ],
+          "handFar": [
+            76,
+            123
+          ],
+          "footNear": [
+            116,
+            160
+          ],
+          "handNear": [
+            116,
+            132
+          ],
+          "head": [
+            95,
+            37
+          ],
+          "torso": [
+            97,
+            113
+          ]
+        },
+        "lastOpaqueY": 168
+      },
+      {
+        "frame": 1,
+        "points": {
+          "footFar": [
+            74,
+            150
+          ],
+          "handFar": [
+            76,
+            124
+          ],
+          "footNear": [
+            112,
+            162
+          ],
+          "handNear": [
+            118,
+            133
+          ],
+          "head": [
+            96,
+            38
+          ],
+          "torso": [
+            98,
+            114
+          ]
+        },
+        "lastOpaqueY": 170
+      },
+      {
+        "frame": 2,
+        "points": {
+          "footFar": [
+            79,
+            146
+          ],
+          "handFar": [
+            75,
+            121
+          ],
+          "footNear": [
+            108,
+            164
+          ],
+          "handNear": [
+            121,
+            130
+          ],
+          "head": [
+            96,
+            36
+          ],
+          "torso": [
+            98,
+            112
+          ]
+        },
+        "lastOpaqueY": 172
+      },
+      {
+        "frame": 3,
+        "points": {
+          "footFar": [
+            87,
+            146
+          ],
+          "handFar": [
+            72,
+            120
+          ],
+          "footNear": [
+            104,
+            166
+          ],
+          "handNear": [
+            124,
+            128
+          ],
+          "head": [
+            96,
+            35
+          ],
+          "torso": [
+            98,
+            111
+          ]
+        },
+        "lastOpaqueY": 174
+      },
+      {
+        "frame": 4,
+        "points": {
+          "footFar": [
+            91,
+            147
+          ],
+          "handFar": [
+            70,
+            121
+          ],
+          "footNear": [
+            100,
+            168
+          ],
+          "handNear": [
+            125,
+            128
+          ],
+          "head": [
+            95,
+            37
+          ],
+          "torso": [
+            97,
+            113
+          ]
+        },
+        "lastOpaqueY": 176
+      },
+      {
+        "frame": 5,
+        "points": {
+          "footFar": [
+            87,
+            149
+          ],
+          "handFar": [
+            70,
+            123
+          ],
+          "footNear": [
+            103,
+            163
+          ],
+          "handNear": [
+            123,
+            130
+          ],
+          "head": [
+            95,
+            38
+          ],
+          "torso": [
+            96,
+            114
+          ]
+        },
+        "lastOpaqueY": 174
+      },
+      {
+        "frame": 6,
+        "points": {
+          "footFar": [
+            83,
+            151
+          ],
+          "handFar": [
+            71,
+            121
+          ],
+          "footNear": [
+            110,
+            159
+          ],
+          "handNear": [
+            120,
+            130
+          ],
+          "head": [
+            95,
+            36
+          ],
+          "torso": [
+            96,
+            112
+          ]
+        },
+        "lastOpaqueY": 168
+      },
+      {
+        "frame": 7,
+        "points": {
+          "footFar": [
+            79,
+            153
+          ],
+          "handFar": [
+            74,
+            121
+          ],
+          "footNear": [
+            115,
+            158
+          ],
+          "handNear": [
+            117,
+            130
+          ],
+          "head": [
+            95,
+            35
+          ],
+          "torso": [
+            96,
+            111
+          ]
+        },
+        "lastOpaqueY": 167
+      }
+    ],
+    "SO": [
+      {
+        "frame": 0,
+        "points": {
+          "footFar": [
+            91,
+            147
+          ],
+          "handFar": [
+            64,
+            124
+          ],
+          "footNear": [
+            100,
+            168
+          ],
+          "handNear": [
+            121,
+            127
+          ],
+          "head": [
+            94,
+            37
+          ],
+          "torso": [
+            93,
+            113
+          ]
+        },
+        "lastOpaqueY": 177
+      },
+      {
+        "frame": 1,
+        "points": {
+          "footFar": [
+            88,
+            143
+          ],
+          "handFar": [
+            66,
+            126
+          ],
+          "footNear": [
+            104,
+            166
+          ],
+          "handNear": [
+            121,
+            129
+          ],
+          "head": [
+            94,
+            38
+          ],
+          "torso": [
+            94,
+            114
+          ]
+        },
+        "lastOpaqueY": 175
+      },
+      {
+        "frame": 2,
+        "points": {
+          "footFar": [
+            81,
+            146
+          ],
+          "handFar": [
+            68,
+            124
+          ],
+          "footNear": [
+            108,
+            164
+          ],
+          "handNear": [
+            119,
+            128
+          ],
+          "head": [
+            94,
+            36
+          ],
+          "torso": [
+            95,
+            112
+          ]
+        },
+        "lastOpaqueY": 173
+      },
+      {
+        "frame": 3,
+        "points": {
+          "footFar": [
+            76,
+            151
+          ],
+          "handFar": [
+            70,
+            124
+          ],
+          "footNear": [
+            112,
+            162
+          ],
+          "handNear": [
+            115,
+            128
+          ],
+          "head": [
+            94,
+            35
+          ],
+          "torso": [
+            94,
+            111
+          ]
+        },
+        "lastOpaqueY": 171
+      },
+      {
+        "frame": 4,
+        "points": {
+          "footFar": [
+            75,
+            155
+          ],
+          "handFar": [
+            70,
+            125
+          ],
+          "footNear": [
+            116,
+            160
+          ],
+          "handNear": [
+            113,
+            129
+          ],
+          "head": [
+            94,
+            37
+          ],
+          "torso": [
+            93,
+            113
+          ]
+        },
+        "lastOpaqueY": 170
+      },
+      {
+        "frame": 5,
+        "points": {
+          "footFar": [
+            79,
+            153
+          ],
+          "handFar": [
+            68,
+            127
+          ],
+          "footNear": [
+            117,
+            155
+          ],
+          "handNear": [
+            113,
+            131
+          ],
+          "head": [
+            93,
+            38
+          ],
+          "torso": [
+            92,
+            114
+          ]
+        },
+        "lastOpaqueY": 167
+      },
+      {
+        "frame": 6,
+        "points": {
+          "footFar": [
+            83,
+            151
+          ],
+          "handFar": [
+            66,
+            124
+          ],
+          "footNear": [
+            112,
+            158
+          ],
+          "handNear": [
+            115,
+            128
+          ],
+          "head": [
+            93,
+            36
+          ],
+          "torso": [
+            92,
+            112
+          ]
+        },
+        "lastOpaqueY": 170
+      },
+      {
+        "frame": 7,
+        "points": {
+          "footFar": [
+            87,
+            149
+          ],
+          "handFar": [
+            64,
+            123
+          ],
+          "footNear": [
+            104,
+            164
+          ],
+          "handNear": [
+            118,
+            126
+          ],
+          "head": [
+            93,
+            35
+          ],
+          "torso": [
+            92,
+            111
+          ]
+        },
+        "lastOpaqueY": 174
+      }
+    ],
+    "SE": [
+      {
+        "frame": 0,
+        "points": {
+          "footFar": [
+            100,
+            147
+          ],
+          "handFar": [
+            127,
+            124
+          ],
+          "footNear": [
+            91,
+            168
+          ],
+          "handNear": [
+            70,
+            127
+          ],
+          "head": [
+            97,
+            37
+          ],
+          "torso": [
+            98,
+            113
+          ]
+        },
+        "lastOpaqueY": 177
+      },
+      {
+        "frame": 1,
+        "points": {
+          "footFar": [
+            103,
+            143
+          ],
+          "handFar": [
+            125,
+            126
+          ],
+          "footNear": [
+            87,
+            166
+          ],
+          "handNear": [
+            70,
+            129
+          ],
+          "head": [
+            97,
+            38
+          ],
+          "torso": [
+            97,
+            114
+          ]
+        },
+        "lastOpaqueY": 175
+      },
+      {
+        "frame": 2,
+        "points": {
+          "footFar": [
+            110,
+            146
+          ],
+          "handFar": [
+            123,
+            124
+          ],
+          "footNear": [
+            83,
+            164
+          ],
+          "handNear": [
+            72,
+            128
+          ],
+          "head": [
+            97,
+            36
+          ],
+          "torso": [
+            96,
+            112
+          ]
+        },
+        "lastOpaqueY": 173
+      },
+      {
+        "frame": 3,
+        "points": {
+          "footFar": [
+            115,
+            151
+          ],
+          "handFar": [
+            121,
+            124
+          ],
+          "footNear": [
+            79,
+            162
+          ],
+          "handNear": [
+            76,
+            128
+          ],
+          "head": [
+            97,
+            35
+          ],
+          "torso": [
+            97,
+            111
+          ]
+        },
+        "lastOpaqueY": 171
+      },
+      {
+        "frame": 4,
+        "points": {
+          "footFar": [
+            116,
+            155
+          ],
+          "handFar": [
+            121,
+            125
+          ],
+          "footNear": [
+            75,
+            160
+          ],
+          "handNear": [
+            78,
+            129
+          ],
+          "head": [
+            97,
+            37
+          ],
+          "torso": [
+            98,
+            113
+          ]
+        },
+        "lastOpaqueY": 170
+      },
+      {
+        "frame": 5,
+        "points": {
+          "footFar": [
+            112,
+            153
+          ],
+          "handFar": [
+            123,
+            127
+          ],
+          "footNear": [
+            74,
+            155
+          ],
+          "handNear": [
+            78,
+            131
+          ],
+          "head": [
+            98,
+            38
+          ],
+          "torso": [
+            99,
+            114
+          ]
+        },
+        "lastOpaqueY": 167
+      },
+      {
+        "frame": 6,
+        "points": {
+          "footFar": [
+            108,
+            151
+          ],
+          "handFar": [
+            125,
+            124
+          ],
+          "footNear": [
+            79,
+            158
+          ],
+          "handNear": [
+            76,
+            128
+          ],
+          "head": [
+            98,
+            36
+          ],
+          "torso": [
+            99,
+            112
+          ]
+        },
+        "lastOpaqueY": 170
+      },
+      {
+        "frame": 7,
+        "points": {
+          "footFar": [
+            104,
+            149
+          ],
+          "handFar": [
+            127,
+            123
+          ],
+          "footNear": [
+            87,
+            164
+          ],
+          "handNear": [
+            73,
+            126
+          ],
+          "head": [
+            98,
+            35
+          ],
+          "torso": [
+            99,
+            111
+          ]
+        },
+        "lastOpaqueY": 174
+      }
+    ]
+  },
+  "checks": {
+    "frames": 32,
+    "unchangedRenderedFrames": 16,
+    "headRegistration": 16,
+    "mirrorPairs": 16,
+    "headSourcePixel": [
+      150,
+      55
+    ]
+  },
+  "round": 3,
+  "reviewDate": "2026-12-30",
+  "visualChecks": {
+    "head": "Aprovado nas quatro vistas",
+    "SO": [
+      "torso",
+      "handNear",
+      "footNear"
+    ],
+    "pending": "Membros distantes e demais vistas sem aprovação individual de tronco e membros. Pivô e escala em Three.js pendentes."
+  },
+  "groundTest": [
+    {
+      "direction": "SO",
+      "deltaPxPerCycle": [
+        -32,
+        16
+      ],
+      "mode": "Prévia 2D experimental, câmera acompanhando o personagem. Sem alteração da folha original.",
+      "test": 6,
+      "approved2D": true
+    },
+    {
+      "direction": "NO",
+      "deltaPxPerCycle": [
+        -32,
+        -16
+      ],
+      "mode": "Prévia 2D experimental, câmera acompanhando o personagem. Sem alteração da folha original.",
+      "test": 7,
+      "approved2D": true
+    }
+  ],
+  "layers": [
+    "saida/corpo.png",
+    "saida/cabeca.png"
+  ]
+}

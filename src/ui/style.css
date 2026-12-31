@@ -1,0 +1,723 @@
+@font-face {
+  font-family: "Jersey 10";
+  src: url("../assets/icones/jersey10.woff2") format("woff2");
+  font-display: swap;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #2f6b33;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  user-select: none;
+}
+
+#cena {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.placa {
+  position: fixed;
+  box-sizing: border-box;
+  background: #fbf0d0;
+  color: #1f2350;
+  border: 2px solid #2b1b22;
+  border-radius: 8px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.erro {
+  inset: 40% 10% auto;
+  padding: 20px;
+  text-align: center;
+}
+
+.hud button,
+.aventura button {
+  background: #fff8e6;
+  color: #1f2350;
+  border: 2px solid #2b1b22;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font: bold 14px "Trebuchet MS", "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+
+.hud button:hover {
+  background: #fff;
+}
+
+.hud button[aria-pressed="true"],
+.hud button.nova {
+  background: #ffd45a;
+}
+
+/* ---------- sempre à vista: onde e quando, vida e moedas, mapa e menu ---------- */
+
+.relogio {
+  top: 10px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 4px 14px;
+  font-size: 15px;
+  font-weight: bold;
+}
+
+.titulo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 24px "Jersey 10", "Trebuchet MS", sans-serif;
+}
+
+.hora {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.relogio button {
+  min-width: 38px;
+  min-height: 30px;
+  padding: 2px 6px;
+}
+
+.situacao {
+  top: 10px;
+  right: 10px;
+  max-width: 280px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px 14px;
+  padding: 7px 12px;
+  font-size: 15px;
+  pointer-events: none;
+}
+
+.situacao i {
+  font-style: normal;
+}
+
+.situacao .vida i {
+  color: #d6362f;
+}
+
+.situacao .vida.baixa {
+  color: #b3261e;
+}
+
+.situacao .moedas i {
+  color: #d99a1c;
+}
+
+.missao {
+  flex-basis: 100%;
+  text-align: right;
+  font-size: 12px;
+}
+
+.botoes {
+  position: fixed;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 8px;
+}
+
+.hud .botoes button {
+  width: 62px;
+  height: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  background: #fbf0d0;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.hud .botoes button.nova {
+  background: #ffd45a;
+}
+
+.botoes i,
+.itens i {
+  font: normal 20px/1 "Segoe UI Symbol", "Segoe UI", sans-serif;
+}
+
+/* ---------- menu ---------- */
+
+.menu {
+  right: 10px;
+  bottom: 74px;
+  width: 292px;
+  max-height: calc(100% - 140px);
+  overflow-y: auto;
+  padding: 10px;
+  z-index: 3;
+}
+
+.itens {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.hud .itens button {
+  position: relative;
+  min-height: 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 2px;
+  font-size: 13px;
+}
+
+.itens small {
+  position: absolute;
+  top: 3px;
+  right: 7px;
+}
+
+.camera {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.hud .camera button {
+  min-height: 38px;
+  padding: 0;
+  font-family: "Segoe UI Symbol", "Segoe UI", sans-serif;
+}
+
+.hud .camera .zoom {
+  font-size: 12px;
+}
+
+.ajuda {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.moradores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.hud .moradores button {
+  min-height: 38px;
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  align-items: center;
+  gap: 0 7px;
+  padding: 3px 8px;
+  text-align: left;
+}
+
+.moradores i {
+  width: 10px;
+  height: 10px;
+  background: var(--cor);
+  border: 1px solid #2b1b22;
+}
+
+.moradores small {
+  grid-column: 2;
+  font-size: 11px;
+  font-weight: normal;
+}
+
+/* Uma coisa de cada vez. */
+.com-menu :is(.ficha, .convite) {
+  display: none;
+}
+
+/* ---------- ficha ---------- */
+
+.ficha {
+  left: 10px;
+  bottom: 10px;
+  width: 310px;
+  max-height: min(60%, 440px);
+  overflow-y: auto;
+  padding: 10px 14px;
+}
+
+.ficha .nome {
+  font: 400 24px "Jersey 10", "Trebuchet MS", sans-serif;
+}
+
+.ficha .funcao {
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+.hud .ficha .fechar {
+  float: right;
+  padding: 2px 8px;
+}
+
+/* Rótulo e valor na mesma linha: metade da altura de antes. */
+.linhas {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 8px 0 10px;
+  font-size: 14px;
+}
+
+.linhas dt {
+  max-width: 118px;
+  opacity: 0.65;
+}
+
+.linhas dd {
+  margin: 0;
+}
+
+.ficha .acoes,
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px;
+}
+
+.ficha .acoes:empty {
+  display: none;
+}
+
+.ficha .acoes:not(:empty) {
+  margin-bottom: 6px;
+}
+
+.hud .extras .mais {
+  margin-left: auto;
+  background: none;
+  border-color: transparent;
+  text-decoration: underline;
+}
+
+.ficha .acoes button[data-icon] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+
+.ficha .acoes button[data-icon] i {
+  flex: none;
+  image-rendering: pixelated;
+}
+
+/* ---------- construção e avisos ---------- */
+
+.obra {
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  text-align: center;
+}
+
+.recusa {
+  color: #b3261e;
+}
+
+.aceite {
+  color: #2c6e2f;
+}
+
+.dica {
+  position: fixed;
+  left: 50%;
+  top: 84px;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 90%;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: rgb(30 20 30 / 75%);
+  color: #fff;
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.dica.visivel {
+  opacity: 1;
+}
+
+/* ---------- aventura ---------- */
+
+.aventura button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.aventura .convite {
+  left: 50%;
+  bottom: 80px;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  background: #ffd45a;
+}
+
+.dialogo,
+.combate {
+  left: 50%;
+  bottom: 80px;
+  transform: translateX(-50%);
+  width: min(460px, 80%);
+  padding: 12px 18px;
+  text-align: center;
+}
+
+.dialogo div,
+.acoes {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lutadores {
+  display: flex;
+  justify-content: space-between;
+  font-size: 18px;
+}
+
+.combate ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  min-height: 3.9em;
+  font-size: 14px;
+}
+
+.fim {
+  margin: 0 0 8px;
+  font-weight: bold;
+}
+
+.em-combate :is(.ficha, .menu, .botoes, .relogio button),
+.em-dialogo :is(.botoes, .ficha, .menu),
+.construindo :is(.menu, .botoes, .situacao),
+.em-combate .salvar {
+  display: none !important;
+}
+
+/* ---------- salvar ---------- */
+
+.salvar button {
+  background: #fff8e6;
+  color: #1f2350;
+  border: 2px solid #2b1b22;
+  border-radius: 6px;
+  padding: 5px 12px;
+  font: bold 14px "Trebuchet MS", "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+
+.salvar button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.salvar .painel {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(560px, 86%);
+  padding: 16px 20px;
+  text-align: center;
+  z-index: 5;
+}
+
+.espacos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+.espacos div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  font-size: 14px;
+}
+
+.espacos span {
+  flex: 1;
+}
+
+.espacos strong {
+  display: block;
+}
+
+.estado {
+  min-height: 1.3em;
+  margin: 10px 0;
+  font-size: 14px;
+}
+
+.rodape {
+  flex-wrap: wrap;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* ---------- só no toque, só com mouse ---------- */
+
+body:not(.toque) .sair,
+body:not(.toque) .so-toque,
+.toque :is(.so-mouse, .tecla) {
+  display: none !important;
+}
+
+.toque .sair:not([hidden]) {
+  display: block !important;
+  left: 6px;
+  top: 6px;
+  min-height: 44px;
+  padding: 8px 18px;
+  font: bold 15px "Trebuchet MS", "Segoe UI", sans-serif;
+}
+
+.toque {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+.toque .relogio {
+  top: 6px;
+  left: 6px;
+  max-width: calc(100% - 12px);
+}
+
+.toque .relogio button {
+  min-width: 44px;
+  min-height: 38px;
+}
+
+/* Deitado, o aviso de construção é uma linha só. */
+@media (orientation: landscape) {
+  .toque .obra {
+    flex-direction: row;
+    gap: 12px;
+  }
+
+  .toque .situacao {
+    top: 6px;
+    right: 6px;
+  }
+}
+
+.toque .botoes {
+  right: 6px;
+  bottom: 6px;
+}
+
+.toque .menu {
+  right: 6px;
+  bottom: 66px;
+  /* Cabe abaixo da vida e das moedas, com a lista de moradores comprida. */
+  max-height: calc(100% - 190px);
+}
+
+.toque .hud .camera button {
+  min-height: 42px;
+}
+
+.toque .ficha {
+  left: 6px;
+  bottom: 6px;
+  max-height: calc(100% - 70px);
+}
+
+.toque .ficha button,
+.toque .obra button {
+  min-height: 40px;
+}
+
+/* Embaixo, ao alcance do polegar e fora do meio da cena. */
+.toque .obra {
+  top: auto;
+  bottom: 6px;
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+.toque .aventura .convite {
+  bottom: 68px;
+  min-height: 44px;
+}
+
+.toque :is(.dialogo, .combate) {
+  bottom: 6px;
+  width: min(460px, 92%);
+  padding: 6px 12px;
+  z-index: 4;
+}
+
+.toque .aventura :is(.dialogo, .combate) button {
+  min-height: 40px;
+}
+
+.toque .dialogo p {
+  margin: 4px 0 8px;
+  font-size: 14px;
+}
+
+.toque .combate ul {
+  margin: 2px 0 6px;
+  font-size: 12px;
+}
+
+.toque .fim {
+  margin-bottom: 4px;
+}
+
+.toque .salvar .painel {
+  width: min(560px, 94%);
+  max-height: calc(100% - 12px);
+  overflow-y: auto;
+  padding: 8px 14px;
+}
+
+.toque .salvar .painel button {
+  min-height: 40px;
+}
+
+.toque .estado {
+  margin: 4px 0;
+}
+
+/* ---------- celular em pé: o modo principal ---------- */
+
+@media (orientation: portrait) {
+  .toque .relogio {
+    right: 6px;
+    gap: 8px;
+    padding-left: 10px;
+  }
+
+  .toque .titulo {
+    flex: 1;
+    font-size: 22px;
+  }
+
+  .toque .situacao {
+    top: 60px;
+    right: 6px;
+    padding: 4px 10px;
+  }
+
+  .toque .dica {
+    top: 116px;
+  }
+
+  /* A ficha vira uma gaveta acima dos dois botões. */
+  .toque .ficha {
+    right: 6px;
+    bottom: 66px;
+    width: auto;
+    max-height: 40%;
+  }
+
+  .toque :is(.dialogo, .combate) {
+    width: calc(100% - 12px);
+  }
+
+  .toque .com-ficha .convite {
+    display: none;
+  }
+
+  .toque .salvar .painel {
+    width: calc(100% - 12px);
+    padding: 8px;
+  }
+
+  .toque .espacos div {
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .toque .espacos button,
+  .toque .rodape button {
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+}
+
+/* Longe da vila, o que se vê dela é só lembrança. */
+canvas.longe { filter: blur(14px) grayscale(0.8) brightness(0.5); }
+
+/* Num lugar distante, não há moradores da vila a escolher nem lote a construir. */
+body.fora :is(.moradores, [data-a="lista"], [data-a="build"]) { display: none; }
+
+/* ---------- minimapa ---------- */
+
+.minimapa {
+  position: fixed;
+  left: 14px;
+  top: 58px;
+  width: 168px;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.minimapa canvas {
+  width: 100%;
+  touch-action: none;
+  filter: drop-shadow(0 2px 2px rgb(30 20 30 / 45%));
+}
+
+:is(.com-menu, .construindo) .minimapa,
+.hud[hidden] ~ .minimapa {
+  display: none;
+}
+
+@media (max-width: 720px), (max-height: 480px) {
+  .minimapa {
+    width: 132px;
+  }
+
+  .com-ficha .minimapa {
+    display: none;
+  }
+}

@@ -1,0 +1,146 @@
+/* Mapa-múndi: cobre a tela toda, acima do resto da interface. */
+.mundi {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #2f87c8;
+  color: #1f2350;
+}
+
+.mundi canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.mundi canvas:active {
+  cursor: grabbing;
+}
+
+.mundi-topo,
+.mundi-ficha,
+.mundi button {
+  box-sizing: border-box;
+  background: #fbf0d0;
+  color: #1f2350;
+  border: 3px solid #2b1b22;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px #e0b23c;
+}
+
+.mundi button {
+  min-width: 46px;
+  min-height: 44px;
+  font: bold 20px/1 "Trebuchet MS", "Segoe UI Symbol", "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+
+.mundi button:hover {
+  background: #fff8e6;
+}
+
+.mundi-topo {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: 8px;
+  height: 44px;
+  padding: 0 18px;
+  font: bold 18px/38px "Trebuchet MS", "Segoe UI", sans-serif;
+  pointer-events: none;
+}
+
+.mundi .mundi-fechar {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  right: 8px;
+}
+
+.mundi-zoom {
+  position: absolute;
+  right: 8px;
+  top: 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mundi-ficha {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  width: 300px;
+  max-height: calc(100% - 80px);
+  overflow-y: auto;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+
+.mundi-ficha b {
+  display: block;
+  font-size: 19px;
+}
+
+.mundi-tipo {
+  font-size: 12px;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.mundi-ficha p {
+  margin: 6px 0;
+}
+
+.mundi-ficha ul {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+  font-weight: bold;
+  line-height: 1.45;
+}
+
+.mundi-ficha :is(.mundi-motivo, .perigo) {
+  color: #b3261e;
+}
+
+.mundi-motivo {
+  font-weight: bold;
+}
+
+.mundi .mundi-largar {
+  float: right;
+  margin: -4px -8px 0 8px;
+  min-width: 40px;
+  min-height: 40px;
+  border-width: 2px;
+  box-shadow: none;
+  font-size: 15px;
+}
+
+.mundi .mundi-ir {
+  width: 100%;
+  background: #ffd45a;
+}
+
+/* Celular em pé: a ficha vira gaveta no rodapé. */
+@media (max-width: 600px) {
+  .mundi-ficha {
+    left: 6px;
+    right: 6px;
+    bottom: max(6px, env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 46%;
+    padding: 8px 14px 10px;
+  }
+}
+
+/* Celular deitado: pouca altura. */
+@media (max-height: 460px) {
+  .mundi-ficha {
+    width: 270px;
+    max-height: calc(100% - 68px);
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+}

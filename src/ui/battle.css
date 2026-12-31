@@ -1,0 +1,322 @@
+/* Batalha de campo: cobre a tela inteira, campo em cima e comandos embaixo. */
+.batalha {
+  --ceu: #a8dcf0;
+  --longe: #7dbb62;
+  --chao: #8fce5f;
+  --sombra: #6fae48;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  color: #1f2350;
+  touch-action: manipulation;
+}
+
+.batalha[data-bioma="floresta"] { --ceu: #bfe3c0; --longe: #3f7f48; --chao: #6aa84f; --sombra: #4f8a3c; }
+.batalha[data-bioma="montanha"] { --ceu: #bcd7ea; --longe: #8a8fa3; --chao: #b3ab94; --sombra: #948b75; }
+.batalha[data-bioma="pantano"] { --ceu: #c3cfae; --longe: #5c7360; --chao: #7f8f58; --sombra: #5f7048; }
+.batalha[data-bioma="deserto"] { --ceu: #fbe0a8; --longe: #d99a57; --chao: #ecc67c; --sombra: #d3a75c; }
+.batalha[data-bioma="neve"] { --ceu: #c5dff2; --longe: #a3bfd8; --chao: #f0f6fb; --sombra: #cfdfec; }
+.batalha[data-bioma="costa"] { --ceu: #a5e2f0; --longe: #3f9fc4; --chao: #f2dca0; --sombra: #dcc07c; }
+.batalha[data-bioma="caverna"] { --ceu: #3b3550; --longe: #2a2540; --chao: #6d6480; --sombra: #574f69; }
+
+.batalha .campo {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px;
+  overflow: hidden;
+  background:
+    radial-gradient(38% 13% at 18% 38%, var(--longe) 98%, transparent),
+    radial-gradient(46% 17% at 74% 39%, var(--longe) 98%, transparent),
+    radial-gradient(60% 9% at 32% 72%, var(--sombra) 98%, transparent),
+    radial-gradient(34% 6% at 88% 88%, var(--sombra) 98%, transparent),
+    linear-gradient(var(--ceu) 37%, var(--chao) 37%);
+}
+
+.batalha .inimigos,
+.batalha .grupo {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.batalha .inimigos {
+  flex: 0 1 300px;
+  min-height: 0;
+}
+
+/* O seletor longo vence o estilo geral de botões do `.hud`. */
+section.batalha .campo button.inimigo {
+  position: relative;
+  flex: 0 1 200px;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 12px "Trebuchet MS", "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+
+.batalha .inimigo canvas {
+  flex: 0 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-width: 190px;
+  aspect-ratio: 1;
+  object-fit: contain;
+  object-position: bottom;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 0 rgb(30 20 30 / 30%));
+}
+
+.batalha .inimigo > b {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 2px 4px;
+  border: 2px solid #2b1b22;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: #fbf0d0;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.batalha .barra {
+  display: block;
+  width: 100%;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid #2b1b22;
+  background: #5b4650;
+  overflow: hidden;
+}
+
+.batalha .barra i {
+  display: block;
+  height: 100%;
+  background: #58b947;
+  transition: width 0.2s;
+}
+
+.batalha .inimigo .barra i { background: #e2574c; }
+.batalha .inimigo .barra { border-radius: 0 0 6px 6px; flex: none; }
+
+.batalha .marcas {
+  min-height: 15px;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: bold;
+}
+
+.batalha .inimigo .marcas {
+  padding: 0 5px;
+  border-radius: 0 0 6px 6px;
+  background: rgb(251 240 208 / 85%);
+}
+
+.batalha .inimigo .marcas:empty { background: none; }
+
+.batalha .inimigo.alvo > b { background: #ffd45a; }
+
+.batalha .inimigo.alvo > b::before { content: "▼ "; }
+
+.batalha .inimigo.caiu {
+  opacity: 0.25;
+  transform: translateY(6px);
+  transition: opacity 0.3s, transform 0.3s;
+  cursor: default;
+}
+
+.batalha .gente {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 3px solid #2b1b22;
+  border-radius: 8px;
+  background: #fbf0d0;
+  box-shadow: inset 0 0 0 2px #e0b23c;
+  font-size: 14px;
+}
+
+.batalha .heroi { flex: 0 1 230px; }
+.batalha .gente .marcas:empty { display: none; }
+.batalha .heroi.fraco .numero { color: #b3261e; font-weight: bold; }
+.batalha .heroi.fraco .barra i { background: #e2574c; }
+
+.batalha .salto {
+  position: absolute;
+  left: 50%;
+  bottom: 78px;
+  z-index: 2;
+  color: #fff;
+  font: bold 28px "Trebuchet MS", "Segoe UI", sans-serif;
+  text-shadow: 2px 0 #2b1b22, -2px 0 #2b1b22, 0 2px #2b1b22, 0 -2px #2b1b22, 2px 2px #2b1b22, -2px 2px #2b1b22, 2px -2px #2b1b22, -2px -2px #2b1b22;
+  pointer-events: none;
+  animation: batalha-salto 0.8s ease-out forwards;
+}
+
+.batalha .gente .salto { bottom: auto; top: 20%; }
+.batalha .salto.fraqueza { color: #ffd45a; font-size: 36px; }
+.batalha .salto.resistencia { color: #c9d3e0; font-size: 22px; }
+.batalha .salto.cura { color: #8ff08a; }
+.batalha .inimigo.age canvas { animation: batalha-desce 0.24s ease-out; }
+.batalha .gente.age { animation: batalha-sobe 0.24s ease-out; }
+.batalha .inimigo.apanha canvas,
+.batalha .gente.apanha { animation: batalha-treme 0.24s linear; }
+
+@keyframes batalha-salto {
+  from { transform: translate(-50%, 10px); }
+  30% { transform: translate(-50%, -14px); }
+  70% { opacity: 1; }
+  to { transform: translate(-50%, -22px); opacity: 0; }
+}
+@keyframes batalha-desce { 50% { transform: translateY(22px); } }
+@keyframes batalha-sobe { 50% { transform: translateY(-22px); } }
+@keyframes batalha-treme { 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .batalha .age, .batalha .age canvas, .batalha .apanha, .batalha .apanha canvas { animation: none !important; }
+}
+
+.batalha .painel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: clamp(262px, 36vh, 340px);
+  box-sizing: border-box;
+  padding: 10px max(10px, calc(50% - 390px));
+  border-top: 3px solid #2b1b22;
+  background: #fbf0d0;
+  box-shadow: inset 0 2px 0 #e0b23c;
+}
+
+.batalha .painel ul {
+  flex: none;
+  height: 54px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  list-style: none;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.batalha .painel li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.batalha .painel li:not(:last-child) { opacity: 0.7; }
+
+.batalha .comandos {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(48px, 1fr);
+  gap: 8px;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+
+section.batalha .painel .comandos button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 2px solid #2b1b22;
+  border-radius: 8px;
+  background: #fff8e6;
+  color: #1f2350;
+  font: 16px "Trebuchet MS", "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+
+section.batalha .painel .comandos button.principal { background: #ffd45a; }
+section.batalha .painel .comandos button.largo { grid-column: 1 / -1; }
+section.batalha .comandos:is([data-menu="habilidades"], [data-menu="itens"]) button { min-height: 50px; }
+section.batalha .painel .comandos button:disabled { opacity: 0.5; cursor: default; }
+.batalha button:focus-visible { outline: 3px solid #3a6fd8; outline-offset: 1px; }
+.batalha .comandos small { font-size: 12px; line-height: 1.2; }
+
+.batalha .comandos .tecla {
+  position: absolute;
+  left: 7px;
+  top: 5px;
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.toque .batalha .tecla { display: none; }
+
+.batalha .comandos:is([data-menu="habilidades"], [data-menu="itens"]) {
+  grid-auto-rows: max-content;
+  align-content: start;
+}
+
+/* O "Voltar" fica à mão mesmo com a lista rolada. */
+.batalha .comandos:is([data-menu="habilidades"], [data-menu="itens"]) .largo {
+  position: sticky;
+  bottom: 0;
+}
+
+.batalha .comandos[data-menu="fim"] { grid-template-rows: 1fr 52px; }
+
+.batalha .resultado {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 15px;
+  text-align: center;
+}
+
+.batalha .resultado b { font-size: 22px; }
+.batalha .resultado strong { color: #2c6e2f; }
+
+/* Tela larga: três colunas de comandos. */
+@media (min-width: 700px) and (min-height: 501px) {
+  .batalha .painel { height: 244px; }
+  .batalha .comandos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .batalha .comandos:is([data-menu="habilidades"], [data-menu="itens"]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  section.batalha .painel .comandos:is([data-menu="habilidades"], [data-menu="itens"]) button.largo { grid-column: auto; }
+}
+
+/* Celular em pé com quatro criaturas: duas fileiras. */
+@media (max-width: 560px) {
+  .batalha .inimigos { flex-basis: 260px; }
+  .batalha .inimigos[data-n="4"] {
+    display: grid;
+    flex-basis: 330px;
+    grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .batalha .inimigo .salto { font-size: 24px; }
+}
+
+/* Celular deitado: comandos ao lado do campo. */
+@media (max-height: 500px) {
+  .batalha { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(250px, 38%); }
+  .batalha .painel { height: auto; padding: 8px; border-top: 0; border-left: 3px solid #2b1b22; }
+  .batalha .campo { padding: 6px 10px; }
+  .batalha .inimigos { flex: 1 1 0; }
+  .batalha .gente { padding: 3px 8px; font-size: 13px; }
+}

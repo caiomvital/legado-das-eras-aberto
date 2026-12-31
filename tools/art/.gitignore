@@ -1,0 +1,4 @@
+output/**/brutos/
+output/**/blender.log
+output/**/*.blend1
+__pycache__/

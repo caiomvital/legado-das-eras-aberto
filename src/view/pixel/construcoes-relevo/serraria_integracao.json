@@ -1,0 +1,69 @@
+{
+  "id": "serraria",
+  "tela": [
+    144,
+    168
+  ],
+  "ancora": [
+    72,
+    120
+  ],
+  "ppu": 32,
+  "ordem": [
+    "se",
+    "ne",
+    "no",
+    "so"
+  ],
+  "posicoes_no_atlas": {
+    "se": [
+      0,
+      0
+    ],
+    "ne": [
+      144,
+      0
+    ],
+    "no": [
+      0,
+      168
+    ],
+    "so": [
+      144,
+      168
+    ]
+  },
+  "chamine_boca": null,
+  "chamine_boca_eixos": "células relativas à âncora: x leste, y para cima, z sul",
+  "relevo": {
+    "codificacao": "R*256 + G",
+    "plano_da_ancora": 32768,
+    "unidades_por_celula": 1000,
+    "vazio": 0,
+    "sinal": "valor MAIOR = MAIS LONGE da câmera (profundidade ao longo da vista)"
+  },
+  "sombra": {
+    "paredes": [
+      2.7,
+      2.2,
+      1.7
+    ],
+    "cumeeira": "x",
+    "beiral": 2.2,
+    "topo": 3.1,
+    "telhado": [
+      3.0,
+      1.94
+    ]
+  },
+  "topo_aviso": 3.5,
+  "serra": {
+    "centro": [
+      0.1,
+      0.92,
+      0.3
+    ],
+    "raio": 0.36
+  },
+  "fecha": false
+}

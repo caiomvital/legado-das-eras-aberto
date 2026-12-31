@@ -1,0 +1,466 @@
+/* Abertura: cobre a tela toda, acima do resto da interface. */
+.abertura {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  background: #6fbe50;
+  color: #1f2350;
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+}
+
+.abertura[hidden],
+.abertura [hidden] {
+  display: none !important;
+}
+
+.abertura *,
+.abertura {
+  box-sizing: border-box;
+}
+
+.abertura canvas {
+  image-rendering: pixelated;
+}
+
+.abertura-cena {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.abertura-tela {
+  position: absolute;
+  inset: 0;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  /* Só para telas menores que as previstas. */
+  overflow-y: auto;
+}
+
+.abertura button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 14px;
+  background: #fff8e6;
+  color: #1f2350;
+  border: 3px solid #2b1b22;
+  border-radius: 8px;
+  font: bold 16px/1.15 "Trebuchet MS", "Segoe UI Symbol", "Segoe UI", sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.abertura button:hover {
+  background: #ffefc0;
+}
+
+.abertura button.forte,
+.abertura button[aria-pressed="true"] {
+  background: #ffd45a;
+}
+
+.abertura button.forte:hover {
+  background: #ffe07e;
+}
+
+.abertura :focus {
+  outline: none;
+}
+
+.abertura :focus-visible {
+  outline: 3px solid #d6362f;
+  outline-offset: 1px;
+}
+
+.abertura small {
+  display: block;
+  font-size: 13px;
+  font-weight: normal;
+}
+
+/* Tela inicial */
+.abertura-tela.em-inicio {
+  justify-content: space-between;
+  padding-top: max(28px, env(safe-area-inset-top));
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+
+.letreiro {
+  margin: 0;
+  line-height: 0;
+}
+
+.letreiro canvas {
+  width: 280px;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(280px, 100%);
+}
+
+.abertura .menu button {
+  min-height: 48px;
+  font-size: 18px;
+  box-shadow: inset 0 0 0 2px #e0b23c;
+}
+
+.menu [data-a="continuar"] {
+  background: #ffd45a;
+}
+
+/* Cartões */
+.cartao,
+.fala {
+  width: min(440px, 100%);
+  background: #fbf0d0;
+  border: 3px solid #2b1b22;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px #e0b23c;
+  padding: 12px;
+}
+
+.cartao h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.cartao h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.cartao p {
+  margin: 0 0 10px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.abertura .passos {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.abertura .chave {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  text-align: left;
+}
+
+.chave b {
+  flex: none;
+  min-width: 84px;
+  text-align: center;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: #e6d3a0;
+}
+
+.chave[aria-checked="true"] b {
+  background: #ffd45a;
+}
+
+/* Quem vem lá */
+.quem {
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  gap: 8px 10px;
+  align-items: center;
+}
+
+.boneco {
+  position: relative;
+  grid-row: 1 / 3;
+  height: 132px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  border: 3px solid #2b1b22;
+  border-radius: 8px;
+  background: linear-gradient(#a3d7f3 70%, #86cb74 70%);
+}
+
+.boneco canvas {
+  width: 96px;
+  height: 111px;
+  margin: 0 26px 6px 0;
+}
+
+.abertura .boneco button {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  padding: 0;
+  font-size: 22px;
+}
+
+.quem label {
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.quem input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin-top: 2px;
+  padding: 0 10px;
+  background: #ffffff;
+  color: #1f2350;
+  border: 3px solid #2b1b22;
+  border-radius: 8px;
+  font: bold 18px "Trebuchet MS", "Segoe UI", sans-serif;
+  user-select: text;
+}
+
+.ideias {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+
+.abertura .ideias button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 2px 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-width: 2px;
+  font-size: 13px;
+}
+
+.pecas {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.peca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 8px;
+}
+
+.peca span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.peca small {
+  flex: none;
+  width: 52px;
+}
+
+.peca em {
+  font-style: normal;
+  font-weight: bold;
+}
+
+.peca i {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border: 3px solid #2b1b22;
+  border-radius: 6px;
+}
+
+.peca i.vazio {
+  background: linear-gradient(135deg, #fff8e6 46%, #2b1b22 46% 54%, #fff8e6 54%);
+}
+
+.abertura .peca button {
+  padding: 0;
+}
+
+/* De onde vem */
+.origens,
+.lembrancas,
+.comecos {
+  display: grid;
+  gap: 6px;
+}
+
+.comecos {
+  margin-top: 10px;
+}
+
+.abertura .escolha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.escolha canvas {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+.escolha[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px #d6362f;
+}
+
+/* Chegada */
+.abertura-tela.em-chegada {
+  justify-content: flex-end;
+}
+
+.fala {
+  width: min(680px, 100%);
+}
+
+.fala p {
+  margin: 0;
+  min-height: 4.2em;
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.pontos {
+  display: flex;
+  gap: 8px;
+}
+
+.pontos i {
+  width: 10px;
+  height: 10px;
+  border: 2px solid #2b1b22;
+  border-radius: 50%;
+}
+
+.pontos i.aceso {
+  background: #d6362f;
+}
+
+/* Telas largas: menu de um lado, paisagem do outro; criação em duas colunas. */
+@media (orientation: landscape) and (min-width: 700px) {
+  .abertura-tela.em-inicio {
+    align-items: flex-start;
+    justify-content: center;
+    gap: 12px;
+    padding: 8px max(4vw, env(safe-area-inset-left));
+  }
+
+  .letreiro canvas {
+    width: 280px;
+  }
+
+  .cartao.largo {
+    width: min(760px, 100%);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 16px;
+    align-items: start;
+  }
+
+  .cartao.largo h2 {
+    grid-column: 1;
+    margin: 0;
+  }
+
+  .cartao.largo .passos {
+    grid-column: 1 / -1;
+    margin-top: 2px;
+  }
+
+  .largo .quem,
+  .largo .origens {
+    grid-column: 1;
+  }
+
+  .largo .pecas,
+  .largo .comecos {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    margin: 0;
+  }
+
+  .fala p {
+    min-height: 2.8em;
+  }
+}
+
+@media (orientation: landscape) and (min-width: 700px) and (min-height: 600px) {
+  .letreiro canvas {
+    width: 420px;
+  }
+
+  .menu {
+    width: 320px;
+  }
+
+  .abertura-tela.em-inicio {
+    gap: 32px;
+  }
+
+  .cartao.largo {
+    padding: 20px;
+  }
+
+  .largo .quem {
+    grid-template-columns: 160px 1fr;
+  }
+
+  .boneco {
+    height: 190px;
+  }
+
+  .boneco canvas {
+    width: 128px;
+    height: 148px;
+  }
+
+  .fala p {
+    font-size: 19px;
+  }
+}
+
+/* Celular deitado: a fala fica em uma linha com os botões, para sobrar paisagem. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .fala {
+    width: min(860px, 100%);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+  }
+
+  .fala p {
+    flex: 1;
+    font-size: 16px;
+  }
+
+  .abertura .fala .passos {
+    margin: 0;
+  }
+
+  .fala .pontos {
+    display: none;
+  }
+}

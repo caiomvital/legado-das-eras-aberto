@@ -1,0 +1,64 @@
+{
+  "id": "restaurante",
+  "tela": [
+    208,
+    216
+  ],
+  "ancora": [
+    104,
+    152
+  ],
+  "ppu": 32,
+  "ordem": [
+    "se",
+    "ne",
+    "no",
+    "so"
+  ],
+  "posicoes_no_atlas": {
+    "se": [
+      0,
+      0
+    ],
+    "ne": [
+      208,
+      0
+    ],
+    "no": [
+      0,
+      216
+    ],
+    "so": [
+      208,
+      216
+    ]
+  },
+  "chamine_boca": [
+    -1.05,
+    4.24,
+    -0.52
+  ],
+  "chamine_boca_eixos": "células relativas à âncora: x leste, y para cima, z sul",
+  "relevo": {
+    "codificacao": "R*256 + G",
+    "plano_da_ancora": 32768,
+    "unidades_por_celula": 1000,
+    "vazio": 0,
+    "sinal": "valor MAIOR = MAIS LONGE da câmera (profundidade ao longo da vista)"
+  },
+  "sombra": {
+    "paredes": [
+      3.7,
+      2.54,
+      2.1
+    ],
+    "cumeeira": "x",
+    "beiral": 2.42,
+    "topo": 3.55,
+    "telhado": [
+      4.18,
+      2.38
+    ]
+  },
+  "topo_aviso": 4.6
+}

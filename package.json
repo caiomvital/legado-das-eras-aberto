@@ -1,0 +1,28 @@
+{
+  "name": "legado-das-eras",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "testar:jogador": "node e2e/jogador.mjs",
+    "verificar": "node ferramentas/verificar.mjs",
+    "medir:testes": "node ferramentas/tempos.mjs",
+    "simular": "node ferramentas/simular.mjs",
+    "medir:renda": "node ferramentas/renda.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "license": "AGPL-3.0-only"
+}

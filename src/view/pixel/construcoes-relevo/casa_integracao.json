@@ -1,0 +1,64 @@
+{
+  "id": "casa",
+  "tela": [
+    176,
+    192
+  ],
+  "ancora": [
+    88,
+    136
+  ],
+  "ppu": 32,
+  "ordem": [
+    "se",
+    "ne",
+    "no",
+    "so"
+  ],
+  "posicoes_no_atlas": {
+    "se": [
+      0,
+      0
+    ],
+    "ne": [
+      176,
+      0
+    ],
+    "no": [
+      0,
+      192
+    ],
+    "so": [
+      176,
+      192
+    ]
+  },
+  "chamine_boca": [
+    -0.62,
+    4.02,
+    -0.5
+  ],
+  "chamine_boca_eixos": "células relativas à âncora: x leste, y para cima, z sul",
+  "relevo": {
+    "codificacao": "R*256 + G",
+    "plano_da_ancora": 32768,
+    "unidades_por_celula": 1000,
+    "vazio": 0,
+    "sinal": "valor MAIOR = MAIS LONGE da câmera (profundidade ao longo da vista)"
+  },
+  "sombra": {
+    "paredes": [
+      2.7,
+      2.38,
+      2.7
+    ],
+    "cumeeira": "z",
+    "beiral": 2.22,
+    "topo": 3.62,
+    "telhado": [
+      2.98,
+      2.98
+    ]
+  },
+  "topo_aviso": 4.22
+}
