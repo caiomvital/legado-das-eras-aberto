@@ -9,6 +9,7 @@ import type { Kin } from "./family";
 import type { Realm } from "./realm";
 import type { Memory, Note } from "./knowledge";
 import { govern, paveRoad, type Government, type Mayor } from "./mayor";
+import { dropHome, finishHome, tickHome, type Deed, type HomeLotRules } from "./homes";
 import { finishLand, grovesOf, tickQuarters, type LandRules, type QuarterState, openShop } from "./quarters";
 import { stewardDay } from "./steward";
 import { crownDay, type Crown } from "./crown";
@@ -213,6 +214,8 @@ export interface EconomyData {
   land?: LandRules;
   /** A vida do herói por conta própria. */
   home?: HomeRules;
+  /** O lote e a casa que o herói pode ter no bairro. */
+  homeLot?: HomeLotRules;
   worksites: Worksite[];
   wood: WoodRules;
   crop?: CropRules;
@@ -248,6 +251,8 @@ export interface Site {
   at?: Point;
   /** Quem mora nesta casa. */
   resident?: string;
+  /** Escritura da casa do bairro. */
+  deed?: Deed;
 }
 export interface End { kind: "place" | "site"; id: string }
 export type Job =
@@ -786,6 +791,7 @@ function work(ctx: EconomyContext, state: Economy, world: World, job: Job): void
         if (left) record(state, world.tick, left.item, left.amount, `produção: ${blueprint.name}`);
         return;
       }
+      if (site.deed) return finishHome(ctx, state, world);
       grantFor(data, state, site, day);
     }
     return;
@@ -1496,6 +1502,7 @@ export function tickEconomy(ctx: EconomyContext, state: Economy, world: World): 
   tickCaravan(ctx, state, world);
   tickPerson(ctx, state, world);
   tickHomestead(ctx, state, world);
+  tickHome(ctx, state, world);
   tickNeighbor(ctx, state, world);
   tickLife(ctx, state, world);
   tickSociety(ctx, state, world, (v, rng) => passAway(ctx, state, world, v, rng, true));
@@ -1557,6 +1564,7 @@ export function cancelSite(ctx: EconomyContext, state: Economy, world: World, id
     occupy(ctx, site, false);
     return abandonCabin(ctx.data, state, site);
   }
+  dropHome(ctx, state, site, timeOfDay(world.tick).day);
   site.state = "cancelada";
   for (const job of [...state.jobs]) {
     if (job.kind === "build" && job.site === id) release(state, world, job);

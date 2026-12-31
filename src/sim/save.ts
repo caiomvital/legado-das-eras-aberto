@@ -12,6 +12,7 @@ import { HERO_ACCOUNT, accountsOf, occupy, setTrees, totalOf, treeKey, type Econ
 import type { Game } from "./game";
 import type { Point } from "./grid";
 import type { Hero } from "./hero";
+import { deedError } from "./homes";
 import { homeError } from "./homestead";
 import { moneyError } from "./money";
 import { crownError } from "./crown";
@@ -143,6 +144,8 @@ export function validateState(game: Game, state: SaveState): string | null {
         );
       };
       if (!economy.sites.every(site)) return "obra inválida";
+      const deed = deedError(data, economy, point);
+      if (deed) return deed;
 
       for (const [place, running] of Object.entries(economy.production)) {
         if (!places.includes(place) || !count(running.progress) || !data.recipes.some((r) => r.id === running.recipe)) return "produção inválida";

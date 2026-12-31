@@ -62,6 +62,8 @@ const slot = (kind: SlotKind, x: number, z: number, lx: number, lz: number): Slo
 
 const seats = (tables: [number, number][]) => tables.flatMap(([x, z]) => [slot("mesa", x + 0.5, z - 0.32, x + 0.5, z + 1), slot("mesa", x + 1.5, z - 0.32, x + 1.5, z + 1)]);
 
+/** A casa do herói. Não é um estabelecimento: a porta é a do lote dele. */
+export const HOME = "morada";
 /** As pessoas sentam atrás da mesa, para ela cobrir as pernas. */
 export const INTERIORS: Record<string, Interior> = {
   estalagem: plan("estalagem", "Estalagem", "Entrar na estalagem", 12, 9, 6.5, [
@@ -77,6 +79,9 @@ export const INTERIORS: Record<string, Interior> = {
     ...[4.8, 6, 7.2, 8.4, 9.6].map((at): Room => ({ wall: "fundo", at, whose: "hospede" })),
     { wall: "fundo", at: 11.1, whose: "heroi" }, { wall: "lado", at: 4.6, whose: "despensa" }, { wall: "lado", at: 7.4, whose: "despensa" },
   ]),
+  morada: plan(HOME, "Sua casa", "Entrar em casa", 7, 6, 4.5, [
+    f("forno", 0, 0), f("lareira", 1, 0), f("prateleira", 2, 0), f("prateleira", 4, 0), f("mesa", 1, 3, 2), f("lenha", 0, 5), f("barril", 6, 3), f("tapete", 3, 4, 3, 2),
+  ], [...seats([[1, 3]]), { ...slot("cama", 5.8, 0.6, 5.8, 0), room: 0 }], [{ wall: "fundo", at: 5.8, whose: "heroi" }]),
   restaurante: plan("restaurante", "Restaurante", "Entrar no restaurante", 10, 8, 5.5, [
     f("forno", 0, 0), f("forno", 1, 0), f("prateleira", 2, 0), f("prateleira", 3, 0), f("balcao", 0, 2, 3),
     f("mesa", 5, 2, 2), f("mesa", 8, 2, 2), f("mesa", 2, 4, 2), f("mesa", 7, 4, 2), f("mesa", 2, 6, 2), f("barril", 9, 7), f("tapete", 4, 6, 3, 2),

@@ -3,7 +3,7 @@ import { mapCard, placeCard, travelAction } from "./ui/cards/map";
 import { createPlace, FOLK } from "./content/lugares";
 import { createVisit, stepVisit, type Visit } from "./sim/visit";
 import { atDoor, enterInterior, stepInterior, type Inside } from "./sim/interior";
-import { INTERIORS } from "./content/interiores";
+import { HOME, INTERIORS } from "./content/interiores";
 import type { InteriorArt } from "./view/assets";
 import { lifeCard, teamsCard } from "./ui/cards/life";
 import { recruit as hire, send } from "./sim/teams";
@@ -48,6 +48,8 @@ import { appoint, delegate, deposit, orderRoad } from "./sim/mayor";
 import { listener, talkTo, townRows, when as gameTime, note } from "./sim/knowledge";
 import { sideOf } from "./sim/grid";
 import { ticksUntilMorning } from "./sim/sleep";
+import { heroHouse, livesIn, lotHouse, orderHome, buyHome, sellHome, setRent, sleepWell } from "./sim/homes";
+import { homeCard } from "./ui/cards/home";
 import { ARCHIVE_DOOR, createArchive } from "./content/arquivo";
 import { arrive, atlasOf, away, foodRoom, hearRumor, landsOf, signPact } from "./sim/expedition";
 import { isleOf } from "./sim/sea";
@@ -97,7 +99,7 @@ const SEED = 1;
  */
 const touchZoom = () => (window.innerHeight > window.innerWidth ? 1 : 1.6);
 
-type Selection = { kind: "quarter" | "person" | "place" | "site" | "diary" | "self" | "map" | "rule" | "quotas" | "life" | "teams" | "orders" | "crown" | "spot" | "bag"; id: string } | null;
+type Selection = { kind: "home" | "quarter" | "person" | "place" | "site" | "diary" | "self" | "map" | "rule" | "quotas" | "life" | "teams" | "orders" | "crown" | "spot" | "bag"; id: string } | null;
 
 function start(): void {
   const canvas = document.querySelector<HTMLCanvasElement>("#cena")!;
@@ -440,7 +442,12 @@ function start(): void {
   /** A porta de um prédio em que se entra, ao alcance do herói. */
   const entrance = () => data.places.find((p) => INTERIORS[p.id] && Math.hypot(hero.x - p.access.x, hero.z - p.access.z) <= 1.3);
   /** Bem na porta se entra; um passo atrás, um pedido vem antes. */
+  /** O lote do herói no bairro: a porta da casa, ou onde ela ficará. */
+  const homeDoor = data.homeLot!.door;
+  const atLot = () => Math.hypot(hero.x - homeDoor.x, hero.z - homeDoor.z) <= 1.6;
+  const atHome = () => atLot() && livesIn(economy);
   const doorway = () => {
+    if (atHome()) return { id: HOME, access: homeDoor };
     const door = entrance(), what = door && nearby();
     return door && (!what || what.kind === "lembrete" || (what.kind !== "item" && Math.hypot(hero.x - door.access.x, hero.z - door.access.z) <= 0.6)) ? door : undefined;
   };
@@ -505,7 +512,7 @@ function start(): void {
     return true;
   };
   const rest = (days = 1) => {
-    if (busy() || (!atInn() && !atRanch())) return;
+    if (busy() || (!atInn() && !atRanch() && !atHome())) return;
     select(null);
     hero.path = [];
     // Um salto longo começa com uma cópia do que havia.
@@ -535,6 +542,8 @@ function start(): void {
     const { day } = timeOfDay(world.tick);
     // O que se sabe ao acordar é o que a vila comenta.
     if (long) note(economy, world.tick, "Enquanto você descansava", `Na vila, ${(economy.couples?.length ?? 0) - couples} casal(is) novo(s) e ${(economy.children?.length ?? 0) - children} criança(s) nascida(s).`);
+    // A própria cama descansa melhor.
+    if (atHome() && !economy.person?.dead) sleepWell(adventure, day);
     const { alert } = economy;
     delete economy.alert;
     dressFamily(economy);
@@ -594,6 +603,7 @@ function start(): void {
     if (door) return enter(door.id);
     const what = nearby();
     if (!what) {
+      if (atLot()) return select({ kind: "home", id: HOME });
       if (road()) return journey();
       const who = helping() ? null : listener(context, economy, world, hero);
       if (!who) return void workByHand();
@@ -766,6 +776,8 @@ function start(): void {
     if (spouse) rows.push(["Casamento", `com ${nameOf(spouse)}`]);
     const children = (economy.children ?? []).filter((c) => c.parents.includes(HERO_ACCOUNT));
     if (children.length) rows.push(["Filhos", children.map((c) => `${c.name} (${c.left ? "partiu" : ageOf(rules, c.born, day)})`).join(" · ")]);
+    const own = heroHouse(economy);
+    if (own && person.dead) rows.push(["Casa no bairro", "Fica com o cônjuge ou a família"]);
     if (person.dead) {
       rows.unshift(["Fim de uma vida", "Sua história terminou. Escolha quem a continua."]);
       return { id: "eu", title: person.name, subtitle: "Em memória", follow: false, cancel: false, rows, actions: heirs(context, economy, world).map((h) => ({ id: `become:${h}`, label: `Viver como ${nameOf(h)}${childOf(economy, h)?.parents.includes(HERO_ACCOUNT) ? " (família)" : economy.person!.relations?.[h]?.married ? " (cônjuge)" : ""}` })).concat(hasCabin(data, economy) ? [{ id: "again:cabana", label: "Alguém de fora encontra a cabana" }] : []) };
@@ -773,6 +785,7 @@ function start(): void {
     const actions = [
       { id: "rbag:x", label: "Sacola e equipamento" },
       { id: "life:x", label: "Como viver" },
+      { id: "home:ver", label: "Sua casa" },
       ...(economy.rule ? [{ id: "govern:x", label: "Governo da vila" }] : []),
       ...(adventure.provisions ? [{ id: "eat", label: "Comer provisão" }] : []),
       ...party.map((a) => ({ id: `leave:${a.id}`, label: `Dispensar ${a.name}` })),
@@ -836,8 +849,9 @@ function start(): void {
   };
   const walkTo = (point: Point) => commandMoveTo(grid, hero, point);
   const cancel = () => {
-    if (selected?.kind !== "site") return;
-    cancelSite(context, economy, world, selected.id);
+    const id = selected?.kind === "home" ? lotHouse(economy)?.id : selected?.kind === "site" ? selected.id : null;
+    if (!id) return;
+    cancelSite(context, economy, world, id);
     autosave();
   };
   /** Uma fatia da viagem: o mundo segue enquanto o herói está fora. */
@@ -898,6 +912,18 @@ function start(): void {
       // Só quem governa a vila divide o material dela.
       if (side === "0" && !economy.rule) return;
       turnQuota(economy, place, item);
+      return autosave();
+    }
+    if (what === "home") {
+      if (who === "ver") return select({ kind: "home", id: HOME });
+      if (who === "dormir") return rest();
+      if (who === "entrar") return atHome() ? enter(HOME) : walkTo(homeDoor);
+      if (who === "ir") return walkTo(homeDoor);
+      if (regionOf(hero).id !== "cedro") return hud.hint("Isso se resolve na Vila do Cedro.");
+      const problem = who === "obra" ? orderHome(context, economy, world, [hero, ...world.villagers.filter((v) => !v.away)])
+        : who === "vender" ? sellHome(context, economy, world) : who === "comprar" ? buyHome(context, economy, world)
+        : setRent(context, economy, world, who === "alugar");
+      hud.hint(problem ?? { obra: "Terreno seu. O pedreiro começa quando as tábuas chegarem.", vender: "Casa vendida. As moedas são suas.", comprar: "A casa é sua.", alugar: heroHouse(economy)?.deed.tenant ? "Alugada. A renda chega toda semana." : "Casa posta para alugar.", fechar: "A casa é só sua de novo." }[who!] ?? "");
       return autosave();
     }
     if (what === "life") return select({ kind: "life", id: "viver" });
@@ -1179,6 +1205,11 @@ function start(): void {
       const target = shop ? undefined : built;
       const place = shop ?? data.places.find((p) => p.id === hit.buildingId);
       const house = village.buildings.find((b) => b.id === hit.buildingId);
+      const own = data.homeLot!.lot, onLot = hit.point.x >= own.x && hit.point.x < own.x + 3 && hit.point.z >= own.z && hit.point.z < own.z + 3;
+      if (target?.deed || onLot) {
+        select({ kind: "home", id: HOME });
+        return walkTo(homeDoor);
+      }
       if (target) select(target.quarter ? { kind: "quarter", id: target.quarter } : { kind: "site", id: target.id });
       else if (place) select({ kind: "place", id: place.id });
       else if (regionOf(hit.point).id === "vau" && quarterState(economy, quarterAt(land, hit.point)?.id ?? "")) select({ kind: "quarter", id: quarterAt(land, hit.point)!.id });
@@ -1275,6 +1306,8 @@ function start(): void {
         ? `${touch ? "" : "E · "}${what.kind === "item" ? "Pegar a sacola" : `Falar com ${personName(what.person)}`}`
         : !building && !contemplating && !busy() && road()
           ? `${touch ? "" : "E · "}Viajar para ${road()!.name} (${TRAVEL_HOURS} h)`
+          : !building && !contemplating && !busy() && atLot()
+          ? selected?.kind === "home" ? null : `${touch ? "" : "E · "}${lotHouse(economy) ? "Ver a casa" : "Ver o terreno à venda"}`
           : !building && !contemplating && !busy() && helping()
           ? chorePrompt()
           : !building && !contemplating && !busy() && listener(context, economy, world, hero)
@@ -1345,6 +1378,7 @@ function start(): void {
     } else if (away(economy) || selected?.kind === "map") return mapCard(trip);
     if (selected?.kind === "bag") return realm.bagCard();
     if (selected?.kind === "rule") return ruleCard(data, economy, world) ?? (selected = null);
+    if (selected?.kind === "home") return homeCard(context, economy, world, { near: atHome(), beside: atLot(), here: regionOf(hero).id === "cedro", inside: !!inside });
     if (selected?.kind === "life") return lifeCard(context, economy, world);
     if (selected?.kind === "teams") return teamsCard(context, economy, world);
     if (selected?.kind === "orders") return ordersCard(context, economy, world, selected.id);

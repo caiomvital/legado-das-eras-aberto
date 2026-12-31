@@ -2,8 +2,9 @@
  * Quem está dentro de um prédio agora. Nada aqui muda a partida: a sala só mostra,
  * com lugar para todos, quem na simulação está à porta trabalhando, comendo ou dormindo.
  */
-import type { Interior, Slot, SlotKind } from "../content/interiores";
-import { TICKS_PER_SECOND } from "./clock";
+import { HOME, type Interior, type Slot, type SlotKind } from "../content/interiores";
+import { TICKS_PER_SECOND, timeOfDay } from "./clock";
+import { heroHouse } from "./homes";
 import { isSupper, placeDef, type Economy, type EconomyContext } from "./economy";
 import type { Point } from "./grid";
 import { commandMoveTo, createHero, HERO_SPEED, STEP, stepHero, type Hero } from "./hero";
@@ -27,6 +28,13 @@ const LINGER = 12 * TICKS_PER_SECOND;
 const JUMP = 60 * TICKS_PER_SECOND;
 
 export function occupants(ctx: EconomyContext, state: Economy, world: World, routines: Routine[], place: string): Occupant[] {
+  // Em casa só fica quem mora com o herói: à mesa e, tarde da noite, no quarto.
+  const house = place === HOME ? heroHouse(state) : undefined;
+  if (place === HOME) {
+    const { hour } = timeOfDay(world.tick), asleep = hour >= 22 || hour < 6;
+    return world.villagers.filter((v) => house && v.id in house.deed.moved && v.activity !== "andando" && v.activity !== "esperando" && Math.hypot(v.x - house.at!.x, v.z - house.at!.z) < 1.5)
+      .map((v) => ({ id: v.id, kind: asleep ? "cama" : "mesa" }));
+  }
   const { data } = ctx, door = placeDef(data, place).access;
   const close = (p: Point) => Math.hypot(p.x - door.x, p.z - door.z) < 2.2;
   const list: Occupant[] = [];

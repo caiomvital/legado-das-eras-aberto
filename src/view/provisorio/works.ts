@@ -237,7 +237,7 @@ export function siteArt(blueprint: string, w: number, d: number): SiteArt {
         }
         return;
       }
-      if (look.done && (blueprint === "sobrado" || blueprint === "casinha")) {
+      if (look.done && (blueprint === "sobrado" || blueprint === "casinha" || blueprint === "morada")) {
         box(content, w - 0.2, 2.1, d - 0.2, 0xf0e2c4, cx, 1.05, cz);
         box(content, w - 0.1, 0.14, d - 0.1, 0x6e4326, cx, 1.1, cz);
         for (const x of [w * 0.25, w * 0.75]) {

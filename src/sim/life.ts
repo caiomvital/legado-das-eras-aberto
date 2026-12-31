@@ -5,6 +5,7 @@ import { moveMember } from "./orders";
 import { timeOfDay } from "./clock";
 import { HERO_ACCOUNT, siteAccess, tradesOf, type Economy, type EconomyContext } from "./economy";
 import { cabinOf, hasCabin } from "./homestead";
+import { inheritHome, passHome, settleHome } from "./homes";
 import { closeLife, isPassing } from "./neighbor";
 import type { Point } from "./grid";
 import { balanceOf, pay } from "./money";
@@ -167,6 +168,7 @@ export function becomeSomeone(ctx: EconomyContext, state: Economy, world: World,
   const old = state.person!;
   // O cargo é de quem foi eleito; o reino fica com quem o governava, ou com quem o herdeiro deixa no lugar.
   delete state.rule;
+  inheritHome(ctx, state, world, id, old.dead ? null : slot);
   moveMember(state, HERO_ACCOUNT, old.dead ? null : slot);
   moveMember(state, id, HERO_ACCOUNT);
   if (old.dead) passCrown(ctx, state, world);
@@ -252,6 +254,7 @@ export function becomeSomeone(ctx: EconomyContext, state: Economy, world: World,
   person.lastMeal = day;
   person.fedDay = day;
   state.person = person;
+  settleHome(ctx, state, world);
   return at;
 }
 
@@ -265,6 +268,7 @@ export function startAgain(ctx: EconomyContext, state: Economy, world: World): P
   const { day } = timeOfDay(world.tick), { treasury } = ctx.data.money;
   closeLife(ctx.data, state, old.name, day);
   pay(state.money, day, HERO_ACCOUNT, treasury, balanceOf(state.money, HERO_ACCOUNT), "herança");
+  passHome(ctx, state, world, HERO_ACCOUNT);
   for (const [place, owner] of Object.entries(state.owners)) if (owner === HERO_ACCOUNT) state.owners[place] = treasury;
   delete state.rule;
   moveMember(state, HERO_ACCOUNT, null);
@@ -282,6 +286,7 @@ export function startAgain(ctx: EconomyContext, state: Economy, world: World): P
   person.born = day - rules.startAge * rules.daysPerYear;
   person.lastMeal = person.fedDay = day;
   state.person = person;
+  settleHome(ctx, state, world);
   return siteAccess(ctx.data, cabinOf(ctx.data, state)!);
 }
 

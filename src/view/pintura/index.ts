@@ -592,7 +592,7 @@ function pen({ x, z, w, d }: { x: number; z: number; w: number; d: number }): TH
 }
 
 /** Desenho de cada planta depois de pronta. */
-const PLANS: Record<string, string> = { abrigo: "pesqueiro", cabana: "pesqueiro", sobrado: "casa", casinha: "casa", moinho: "padaria", serra: "serraria", caca: "pesqueiro" };
+const PLANS: Record<string, string> = { abrigo: "pesqueiro", cabana: "pesqueiro", sobrado: "casa", casinha: "casa", morada: "casa", moinho: "padaria", serra: "serraria", caca: "pesqueiro" };
 
 /** Obra: a construção sobe do chão ao telhado, entre andaimes, conforme o serviço anda. */
 function site(base: SiteArt, blueprint: string, w: number, d: number): SiteArt {

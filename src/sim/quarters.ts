@@ -182,7 +182,7 @@ const housesIn = (ctx: EconomyContext, state: Economy, id: string) => {
   const { x0, house } = ctx.data.land!, q = quarterOf(ctx, id);
   return state.sites.filter((s) => s.blueprint === house && s.x >= x0 + q.x && s.x < x0 + q.x + q.w && s.z >= q.z && s.z < q.z + q.d);
 };
-const planCost = (ctx: EconomyContext, id: string): number => {
+export const planCost = (ctx: EconomyContext, id: string): number => {
   const plan = planOf(ctx, id);
   return Object.entries(plan.cost).reduce((n, [item, q]) => n + q * (priceOf(ctx.data, item) + ctx.data.money.carrierWage), plan.wage ?? 0);
 };

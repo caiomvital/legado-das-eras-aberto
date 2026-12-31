@@ -6,8 +6,8 @@ import type { Game } from "../sim/game";
 import { captureState, validateState, type SaveState } from "../sim/save";
 
 /** Mudar o formato muda SCHEMA; mudar mapa ou regras de forma incompatível muda RULES. */
-export const SCHEMA = 29;
-export const RULES = "c22-vila-maior";
+export const SCHEMA = 30;
+export const RULES = "c23-casa-propria";
 
 export type Slot = "manual" | "auto";
 export const SLOTS: Slot[] = ["manual", "auto"];

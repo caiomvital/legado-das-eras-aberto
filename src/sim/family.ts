@@ -2,6 +2,7 @@
 import { nextRandom, type Rng } from "./rng";
 import { timeOfDay } from "./clock";
 import { HERO_ACCOUNT, tradesOf, type Economy, type EconomyContext } from "./economy";
+import { leaveHome } from "./homes";
 import { note } from "./knowledge";
 import type { Child } from "./life";
 import { balanceOf, emit, pay, spend } from "./money";
@@ -169,6 +170,7 @@ export function passAway(ctx: EconomyContext, state: Economy, world: World, v: V
   delete v.stay;
   v.away = true;
   v.errand = null;
+  leaveHome(ctx, state, world, id);
   (state.gone ??= []).push(id);
   let next: string | null = heir;
   // Sem ninguém no ofício, a notícia corre e alguém vem ocupar a vaga.

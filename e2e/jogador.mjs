@@ -9,7 +9,7 @@ import { createServer } from "node:http";
 import { cpus, freemem, release, totalmem } from "node:os";
 import { join } from "node:path";
 import { abrirNavegador, compilar, Jogador, SAIDA, servir, URL_BASE } from "./apoio.mjs";
-import { derrotaEFuga, explorador, povoado, oficio, vida, arquivo, corredor, ruina, ruinaNoCelular, arquivoNoCelular, sobrevivencia, mundo, navegacao, governo, viver, telhadosESom, telhadosNoCelular, interiores, interioresNoCelular, organizacoes, organizacoesNoCelular, familia, reino, reinoSemMoeda, construcoesNovas, viajantes, pesca, mesaEMoveis, carneECouro, metalEVinho, vidaPropria, quarteiroes, rancho, vizinho, defeso, exportarEImportar, percursoNoCelular, trocarDeMundo, pausasEModos, percursoCompleto } from "./roteiros.mjs";
+import { derrotaEFuga, explorador, povoado, oficio, vida, arquivo, corredor, ruina, ruinaNoCelular, arquivoNoCelular, sobrevivencia, mundo, navegacao, governo, viver, telhadosESom, telhadosNoCelular, interiores, interioresNoCelular, morada, moradaNoCelular, organizacoes, organizacoesNoCelular, familia, reino, reinoSemMoeda, construcoesNovas, viajantes, pesca, mesaEMoveis, carneECouro, metalEVinho, vidaPropria, quarteiroes, rancho, vizinho, defeso, exportarEImportar, percursoNoCelular, trocarDeMundo, pausasEModos, percursoCompleto } from "./roteiros.mjs";
 
 const ver = process.argv.includes("--ver");
 /** --so=pausas repete apenas os roteiros com esse nome. */
@@ -183,6 +183,8 @@ try {
   rodar("celular-telhados", CELULARES[2], telhadosNoCelular);
   rodar("interiores", TELAS[0], interiores);
   rodar("celular-interiores", CELULARES[2], interioresNoCelular);
+  rodar("morada", TELAS[0], morada);
+  rodar("celular-morada", CELULARES[2], moradaNoCelular);
   rodar("organizacoes", TELAS[0], organizacoes);
   rodar("celular-organizacoes", CELULARES[0], organizacoesNoCelular);
   rodar("celular-viver", CELULARES[2], viver);

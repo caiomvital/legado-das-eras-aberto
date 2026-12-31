@@ -17,7 +17,7 @@ import { LIFE } from "./vida";
 import * as vau from "./regioes";
 import { createValley, REGIONS, VAU_AT } from "./regioes";
 import { createHome, RANCH } from "./rancho";
-import { town, doorCell, FIELD, FISHING, QUARRY, VINEYARD, WOODLOT, type Village } from "./vila";
+import { town, doorCell, HERO_LOT, FIELD, FISHING, QUARRY, VINEYARD, WOODLOT, type Village } from "./vila";
 
 export const ITEMS: Record<string, ItemDef> = {
   tora: { name: "tora", plural: "toras", price: 2 },
@@ -110,6 +110,8 @@ export const BLUEPRINTS: Blueprint[] = [
   { id: "trecho", name: "Trecho de estrada", w: 2, d: 2, height: 0.3, cost: { tabua: 1, pedra: 1 }, seconds: 20, profession: "construtor", wage: 2, flat: true, official: true },
   // Casa de quarteirão, paga pelo herói.
   { id: "casinha", name: "Casa", w: 3, d: 2, height: 2.4, cost: { tabua: 4 }, seconds: 40, profession: "construtor", wage: 6, official: true },
+  // A casa do herói no bairro, paga por ele.
+  { id: "morada", name: "Sua casa", w: 3, d: 3, height: 2.4, cost: { tabua: 4 }, seconds: 50, profession: "construtor", wage: 8, official: true },
   { id: "moinho", name: "Moinho e padaria", w: 4, d: 3, height: 2.6, cost: { tabua: 6 }, seconds: 60, profession: "construtor", wage: 8, official: true },
   { id: "serra", name: "Serraria", w: 3, d: 2, height: 2, cost: { tabua: 4 }, seconds: 45, profession: "construtor", wage: 6, official: true },
   { id: "caca", name: "Casa de caça", w: 3, d: 2, height: 2, cost: { tabua: 4 }, seconds: 45, profession: "construtor", wage: 6, official: true },
@@ -361,6 +363,7 @@ export function createEconomyData(village: Village, routines: Routine[]): Econom
     settlers: [...SETTLERS, ...FAMILIES].map((p) => p.id),
     families: FAMILIES.map((p) => p.id),
     land: createLand(),
+    homeLot: { blueprint: "morada", lot: HERO_LOT, door: { x: HERO_LOT.x + 3.5, z: HERO_LOT.z + 1.5 }, land: 14, resale: 0.75, asking: 1.2, rent: 4, every: 7, patience: 1, spare: 8 },
     home: createHome(),
     worksites: trees,
     // Quatro toras por golpe de trabalho: cada árvore rende oito.

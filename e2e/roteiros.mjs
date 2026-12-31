@@ -1300,6 +1300,85 @@ export async function interioresNoCelular(j, passo) {
   await interiores(j, passo);
 }
 
+/** Comprar o terreno, ver a obra subir, morar, dormir, alugar e vender. */
+export async function morada(j, passo) {
+  passo("ver o terreno à venda");
+  await j.abrir();
+  // Atalho do roteiro: moedas e o herói já no bairro.
+  await j.page.evaluate(() => {
+    const { game } = window.legado, { state, context } = game.economy, { x, z } = context.data.homeLot.door;
+    for (const who of ["heroi", "dora"]) {
+      state.money.balances[who] = (state.money.balances[who] ?? 0) + 150;
+      state.money.ledger.push({ day: 1, from: null, to: who, amount: 150, reason: "roteiro" });
+    }
+    Object.assign(game.hero, { x, z, path: [] });
+    game.heroPrev = { x, z };
+  });
+  const casa = () => j.page.evaluate(() => { const c = window.legado.game.economy.state.sites.find((s) => s.deed); return c && { state: c.state, deed: c.deed }; });
+  await j.quadros(10);
+  j.exigir(/terreno/i.test((await j.texto(".convite")) ?? ""), "sem convite junto ao terreno");
+  await j.foto("95-terreno");
+  await j.botao(".convite", 8);
+  await conferir(j, "terreno à venda");
+  await j.foto("96-ficha-terreno");
+
+  passo("comprar e construir");
+  await j.botao('[data-act="home:obra"]', 8);
+  j.exigir((await casa())?.state === "obra", "a obra não começou");
+  await conferir(j, "casa em obra");
+  await j.page.evaluate(() => { const c = window.legado.game.economy.state.sites.find((s) => s.deed); c.progress = 250; });
+  await j.quadros(8);
+  await j.foto("97-obra");
+  // A obra completa, com material e pedreiro, é conferida nos testes automáticos.
+  await j.page.evaluate(() => { window.legado.game.economy.state.sites.find((s) => s.deed).state = "pronta"; });
+  await j.quadros(8);
+  await conferir(j, "casa pronta");
+  await j.foto("98-casa");
+
+  passo("entrar e dormir na própria cama");
+  await j.botao('[data-act="home:entrar"]', 10);
+  j.exigir((await j.page.evaluate(() => window.legado.inside?.plan.id)) === "morada", "não entrei em casa");
+  await j.foto("99-dentro-de-casa");
+  await j.page.evaluate(() => {
+    const { inside } = window.legado, { access } = inside.plan.map.spots.find((s) => s.id === "camas");
+    Object.assign(inside.hero, { x: access.x, z: access.z, path: [] });
+  });
+  await j.quadros(4);
+  const antes = (await j.estado()).tick;
+  await j.botao(".convite", 4);
+  for (let n = 0; n < 60 && (await j.estado()).tick < antes + 2000; n++) await j.quadros(10);
+  j.exigir((await j.estado()).tick > antes + 2000, "a noite não passou");
+  await j.quadros(10);
+  await j.page.evaluate(() => {
+    const { inside } = window.legado;
+    if (inside) Object.assign(inside.hero, { x: inside.plan.door.x, z: inside.plan.door.z - 0.9, path: [] });
+  });
+  await j.quadros(4);
+  await j.botao(".convite", 8);
+  j.exigir(!(await j.page.evaluate(() => window.legado.inside)), "não saí de casa");
+
+  passo("alugar e vender");
+  const ficha = async () => {
+    await j.page.evaluate(() => document.querySelector('[data-a="self"]').click());
+    await j.quadros(8);
+    await j.botao('[data-act="home:ver"]', 8);
+  };
+  await ficha();
+  await j.botao('[data-act="home:alugar"]', 8);
+  j.exigir(!!(await casa()).deed.tenant, "ninguém alugou a casa");
+  await conferir(j, "casa alugada");
+  await j.foto("99b-alugada");
+  await j.botao('[data-act="home:fechar"]', 8);
+  j.exigir(!(await casa()).deed.tenant, "o inquilino não saiu");
+  await j.botao('[data-act="home:vender"]', 8);
+  j.exigir((await casa()).deed.owner !== "heroi", "a casa não foi vendida");
+  await conferir(j, "casa vendida");
+}
+export async function moradaNoCelular(j, passo) {
+  j.toque = true;
+  await morada(j, passo);
+}
+
 /** Fundar uma organização, virar reino e ver retrato e barras nas fichas. */
 export async function organizacoes(j, passo) {
   passo("fundar uma guilda com os amigos");
